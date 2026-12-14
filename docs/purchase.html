@@ -1957,7 +1957,7 @@ function dashBoard(D,s){
   const vs=scopeV().map(v=>{ const mm=ms.filter(m=>m.b.vendor===v.code); return {v,plan:sum(mm,m=>m.plan),got:sum(mm,m=>m.got)}; }).filter(x=>x.plan>0);
   const a1=bxP('a1','업체별 발주 · 입고','(대)',vz(112,el=>dvCombo(el,{cats:vs.map(x=>[vShort(x.v)]),bars:[{n:'발주',c:BXC.plan,v:vs.map(x=>x.plan)},{n:'입고',c:BXC.blue,v:vs.map(x=>x.got),lab:true}],
       fmt:v=>won(v)+'대',ax:v=>won(v),short:v=>won(v),every:1,maxW:30}),'업체별 발주와 입고 대수')+bxLeg([['발주',BXC.plan],['입고',BXC.blue]]));
-  /* a2 · a3 모델별 진행 — 대림S&T / 그 외 업체 */
+  /* a2 · a3 모델별 진행 — 업체 1020 / 그 외 업체 */
   const prog=(list,col)=>{ const mx=Math.max(1,...list.map(m=>m.plan));
     return list.length?`<div class="bsr-w">${list.map(m=>`<div class="bsr" data-lbom="${m.b.id}" data-tip="${esc(tipM(m))}"><span>${esc(lab(m))}</span>
       <span class="bst"><i style="width:${(m.plan/mx*100).toFixed(1)}%;background:${BXC.plan}"></i><i style="width:${(m.got/mx*100).toFixed(1)}%;background:${col}"></i></span>

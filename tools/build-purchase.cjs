@@ -47,6 +47,7 @@ once('개 모델 · 김무진 프로 담당 · ', "개 모델 · ${esc((OWNERS[0
 s = s.replace(/^(\s*\/\* v2 \(2026-11-27\) — )김무진 프로 담당/m, '$1담당자');
 // 화면 글귀 속 업체명 · 스크랩 단가 → 기준 정보(VENDORS · SCRAP_REV)에서 읽기
 once("bxP('a2','대림S&T 모델 진행',", "bxP('a2',(vOf('1020').name||'').replace(/^\\(주\\)|^주식회사\\s*/,'')+' 모델 진행',", '상황판 a2');
+once('/* a2 · a3 모델별 진행 — 대림S&T / 그 외 업체 */', '/* a2 · a3 모델별 진행 — 업체 1020 / 그 외 업체 */', '상황판 주석');
 once('<div class="lbl">가공비 (다성테크)</div>', '<div class="lbl">가공비 (${esc(vOf(\'DS01\').name)})</div>', '가공비 KPI');
 once('<div class="foot">다성테크 별도</div>', '<div class="foot">${esc(vOf(\'DS01\').name)} 별도</div>', '가공비 별도');
 once('11월 개정으로 대림S&amp;T·YSP윤성·비에스산업이 440 → 390원으로 조정되었습니다. 아도는 360원 동결입니다.',
