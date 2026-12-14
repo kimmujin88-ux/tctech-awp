@@ -32,8 +32,23 @@
   } catch (e) { page.innerHTML = '<div class="empty err">불러오기 실패: ' + esc(e.message) + '</div>'; return; }
   if (!up) { page.innerHTML = '<div class="empty">아직 올린 공정현황이 없습니다.<br>아래 <b>자료 올리기</b> 탭에서 공정현황 엑셀을 올리세요.</div>'; return; }
   P = up.data;
-  const BASE = P.baseDate, H = P.holidays || [];
-  const ui = { m: PJ.ym(BASE), sheet: '', chip: 'month' };
+  const LIVE = P, LIVE_M = PJ.ym(LIVE.baseDate);
+  let BASE = P.baseDate, H = P.holidays || [], SRC = null;      // SRC = 지금 보고 있는 월 마감 판 (없으면 최신 공정현황)
+  const ui = { m: LIVE_M, sheet: '', chip: 'month', metric: null };
+  /* 월 마감 판 — 지난달을 고르면 그 달 마감 판으로 본다 */
+  let CLOSE = [];
+  try { CLOSE = await PJ.loadClosings(sb); } catch (e) { CLOSE = []; }
+  const closeOf = m => CLOSE.find(c => c.month === m);
+  const closeCache = {};
+  async function useMonth(m) {
+    const c = m < LIVE_M ? closeOf(m) : null;
+    if (c) {
+      if (!closeCache[m]) closeCache[m] = await PJ.loadClosing(sb, m);
+      const r = closeCache[m]; P = r.data; BASE = r.close_date || P.baseDate; SRC = r;
+    } else { P = LIVE; BASE = LIVE.baseDate; SRC = null; }
+    H = P.holidays || []; SOON = PJ.addDays(BASE, 14); ui.wk = monOf(BASE);
+    if (ui.sheet && !P.sheets.some(s => s.name === ui.sheet)) ui.sheet = '';
+  }
 
   /* ---------- 도우미 ---------- */
   const units = withAbnormal => P.sheets.flatMap((s, si) => (!ui.sheet || ui.sheet === s.name) ? s.units.map((u, ui2) => ({ s, si, u, id: si + ':' + ui2 })).filter(x => withAbnormal || PJ.normal(x.u)) : []);
@@ -64,7 +79,8 @@
     for (const k of keys) { const st = PJ.stage(u, k, BASE); if (st.s !== 'done' && st.s !== 'na') return { k, st }; }
     return { k: null, st: { s: 'done' } };
   }
-  const monthOpts = () => { const o = []; for (let i = -4; i <= 3; i++) o.push(PJ.addMonths(PJ.ym(BASE), i)); return o; };
+  const monthOpts = () => { const o = [], last = PJ.addMonths(LIVE_M, 3); let m = CLOSE.length && CLOSE[0].month < PJ.addMonths(LIVE_M, -4) ? CLOSE[0].month : PJ.addMonths(LIVE_M, -4);
+    for (; m <= last; m = PJ.addMonths(m, 1)) o.push(m); return o; };
   const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '—';
   const yjErpMissing = (u, m) => { const a = g(u, 'yj', 'a'); if (!a || !a.d) return false; const am = PJ.ym(a.d); return (am === m || am === PJ.addMonths(m, -1)) && !(u.erpYj && u.erpYj.m); };
   const waitDays = u => { const a = g(u, 'yj', 'a'); return a && a.d ? PJ.days(a.d, BASE) : null; };
@@ -76,7 +92,7 @@
   const shipped = u => { const a = g(u, 'sh', 'a'); return !!(a && a.d); };
   const packed = u => { const a = g(u, 'sh', 'a'); return !!(a && a.c === 'packed'); };
   const shipLate = u => !shipped(u) && !u.hold && !!shipD(u) && shipD(u) < BASE;
-  const SOON = PJ.addDays(BASE, 14);
+  let SOON = PJ.addDays(BASE, 14);
   const soon = u => !shipped(u) && !u.hold && !!shipD(u) && shipD(u) <= SOON;     // 지난 것 포함
   const dday = u => { if (shipped(u)) return ''; const sd = shipD(u); if (!sd) return '';
     if (sd < BASE) return '<span class="sg late">' + PJ.days(sd, BASE) + '일 지남</span>';
@@ -102,14 +118,16 @@
   const staleDays = PJ.workdays(BASE, new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), H);
   page.innerHTML =
     '<div class="bar"><h1>' + ({ weld: '가접 · 용접', paint: '도장', ship: '출하' })[VIEW] + '</h1>' +
-    '<select id="selM" aria-label="기준월">' + monthOpts().map(m => '<option value="' + m + '">' + PJ.ymLabel(m) + '</option>').join('') + '</select>' +
+    '<select id="selM" aria-label="기준월">' + monthOpts().map(m => '<option value="' + m + '">' + PJ.ymLabel(m) + (m < LIVE_M && closeOf(m) ? ' (마감)' : '') + '</option>').join('') + '</select>' +
     '<select id="selS" aria-label="모델"><option value="">전체 모델</option>' + P.sheets.map(s => '<option>' + esc(s.name) + '</option>').join('') + '</select>' +
     '<span class="meta">공정현황 <b>' + PJ.md(BASE) + '</b> 판 · ' + esc(up.file_name) + ' · 올림 ' + new Date(up.uploaded_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) +
-    (staleDays >= 2 ? ' · <span class="k-late">근무일 ' + staleDays + '일째 새 파일 없음</span>' : '') + '</span>' +
+    (staleDays >= 2 ? ' · <span class="k-late">근무일 ' + staleDays + '일째 새 파일 없음</span>' : '') + '</span><span id="src"></span>' +
     '<span class="sp"></span><button class="btn" id="reload" type="button">새로고침</button></div>' +
-    '<div id="secSum" class="card"></div><div id="secWeek" class="card"></div><div id="secRec" class="card"></div>' + (VIEW === 'ship' ? '<div id="secMon" class="card"></div>' : '') + '<div id="secList" class="card"></div>';
+    '<div id="secSum" class="card"></div><div id="secMon" class="card"></div><div id="secWeek" class="card"></div><div id="secRec" class="card"></div><div id="secList" class="card"></div>';
   $('selM').value = ui.m;
-  $('selM').onchange = e => { ui.m = e.target.value; draw(); };
+  $('selM').onchange = async e => { ui.m = e.target.value; page.style.opacity = .5;
+    try { await useMonth(ui.m); } catch (err) { alert('마감 판을 불러오지 못했습니다: ' + err.message); await useMonth(LIVE_M); }
+    page.style.opacity = ''; draw(); };
   $('selS').onchange = e => { ui.sheet = e.target.value; draw(); };
   $('reload').onclick = () => location.reload();
 
@@ -197,18 +215,28 @@
       '<div class="note">위험 = 도장이 안 끝났고, 도장 계획일이 출하일 이후이거나 없음 · 도장 지연 · 불량 수정 중. 포장 전 = 도장 완료(또는 「패킹대기」) · 출하(실적) 칸에 「패킹완료」 없음.</div>';
   }
 
-  /* ---------- 5. 월 출하 대수 (포장 · 출하 협력사 월 마감 근거 = 출하 실적월) ---------- */
+  /* ---------- 월별 실적 (월 마감 판 기준) ----------
+     지난달 = 그 달 마감 판의 집계, 이번 달 = 최신 공정현황 (진행 중) */
+  const METRICS = { weld: [['yj', '용접 실적'], ['ga', '가접 실적'], ['erp', '용접 ERP 등록']], paint: [['dj', '도장 실적'], ['st', '도장 정산']], ship: [['sh', '출하 실적'], ['back', '백쉽품 재출하']] }[VIEW];
   function drawMonths() {
-    const M = []; for (let i = -5; i <= 0; i++) M.push(PJ.addMonths(ui.m, i));
-    const S = sheets(), tot = M.map(() => 0), backT = M.map(() => 0);
-    const rows = S.map(s => { const r = M.map((m, i) => { const n = s.units.filter(u => PJ.normal(u) && PJ.actIn(u, 'sh', m)).length; tot[i] += n; return n; });
-      s.units.filter(u => u.back).forEach(u => { const i = M.indexOf(PJ.ym((g(u, 'sh', 'a') || {}).d)); if (i >= 0) backT[i]++; });
-      return '<tr><td><b>' + esc(s.name) + '</b></td>' + r.map(n => '<td class="n">' + n + '</td>').join('') + '</tr>'; }).join('');
-    $('secMon').innerHTML = '<h2>월 출하 대수 <small>출하(실적) 날짜의 달 기준 · 포장 · 출하 협력사 월 마감과 맞춰 볼 대수 · ' + PJ.ymLabel(ui.m) + '은 ' + PJ.md(BASE) + '까지</small></h2>' +
-      '<div class="scroll"><table class="t"><thead><tr><th>모델</th>' + M.map(m => '<th>' + PJ.ymLabel(m) + '</th>').join('') + '</tr></thead><tbody>' + rows +
-      (S.length > 1 ? '<tr class="sum"><td>합계</td>' + tot.map(n => '<td class="n">' + n + '</td>').join('') + '</tr>' : '') +
-      '<tr><td style="color:var(--steel)">백쉽품 재출하 (별도)</td>' + backT.map(n => '<td class="n" style="color:var(--steel)">' + n + '</td>').join('') + '</tr></tbody></table></div>' +
-      '<div class="note">백쉽품(재작업 반입 후 다시 출하)은 합계에 넣지 않고 따로 보여 줍니다. 「패킹완료」만 적힌 호기는 아직 출하 전이라 세지 않습니다.</div>';
+    const k = ui.metric || METRICS[0][0], first = CLOSE.length ? CLOSE[0].month : LIVE_M;
+    const M = []; for (let m = first < PJ.addMonths(LIVE_M, -11) ? PJ.addMonths(LIVE_M, -11) : first; m <= LIVE_M; m = PJ.addMonths(m, 1)) M.push(m);
+    const liveStats = PJ.closeStats(LIVE, LIVE_M);
+    const val = (name, m) => { if (m === LIVE_M) return liveStats[name] ? liveStats[name][k] : null; const c = closeOf(m); return c && c.stats && c.stats[name] ? c.stats[name][k] : null; };
+    const names = []; LIVE.sheets.forEach(s => names.push(s.name)); CLOSE.forEach(c => Object.keys(c.stats || {}).forEach(n => { if (!names.includes(n)) names.push(n); }));
+    const S = names.filter(n => !ui.sheet || ui.sheet === n), tot = M.map(() => null);
+    const cell = (v, m) => '<td class="n' + (m === ui.m ? '" style="background:#EEF4FA' : '') + '">' + (v == null ? '<span style="color:#C0C8D0">—</span>' : v) + '</td>';
+    const rows = S.map(n => { let sum = 0; const cs = M.map((m, i) => { const v = val(n, m); if (v != null) { sum += v; tot[i] = (tot[i] || 0) + v; } return cell(v, m); }).join('');
+      return '<tr><td><b>' + esc(n) + '</b></td>' + cs + '<td class="n"><b>' + sum + '</b></td></tr>'; }).join('');
+    const missing = M.filter(m => m < LIVE_M && !closeOf(m));
+    $('secMon').innerHTML = '<h2>월별 실적 <small>지난달 = 월 마감 판 · ' + PJ.ymLabel(LIVE_M) + ' = 최신 공정현황 (' + PJ.md(LIVE.baseDate) + '까지 · 진행 중) · 백쉽 · 폐기 제외</small><span class="r">' +
+      '<select id="selMet" aria-label="항목">' + METRICS.map(x => '<option value="' + x[0] + '"' + (x[0] === k ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></span></h2>' +
+      '<div class="scroll"><table class="t"><thead><tr><th>모델</th>' + M.map(m => '<th><a class="ho" data-mon="' + m + '">' + (+m.slice(5)) + '월' + (m === LIVE_M ? ' (진행)' : '') + '</a></th>').join('') + '<th>누계</th></tr></thead><tbody>' + rows +
+      (S.length > 1 ? '<tr class="sum"><td>합계</td>' + tot.map((v, i) => cell(v, M[i])).join('') + '<td class="n">' + tot.reduce((a, v) => a + (v || 0), 0) + '</td></tr>' : '') + '</tbody></table></div>' +
+      '<div class="note">' + (VIEW === 'ship' ? '출하 실적 = 출하(실적) 날짜의 달 · 포장 · 출하 협력사 월 마감과 맞춰 볼 대수. 백쉽품 재출하는 합계에 넣지 않고 「백쉽품 재출하」 항목으로 따로 봅니다. '
+        : VIEW === 'paint' ? '도장 정산 = 「N월정산」 호기 수 (도장 협력사 마감 기준). ' : '용접 ERP 등록 = ERP(용접) 칸 「N월등록 · N월선등록」 호기 수 (가접 · 용접 협력사 마감 기준). ') +
+      '달 이름을 누르면 그 달 화면으로 바뀝니다.' + (missing.length ? ' <span class="k-warn">마감 판 없음: ' + missing.map(m => (+m.slice(5)) + '월').join(' · ') + ' — 자료 올리기 › 월 마감 판</span>' : '') + '</div>';
+    $('selMet').onchange = e => { ui.metric = e.target.value; drawMonths(); };
   }
 
   /* ---------- 3. 대사 (가접·용접 = 단품입고 L-01 / 도장 = 정산 대조) ---------- */
@@ -295,6 +323,7 @@
   }
   page.addEventListener('click', e => {
     const c = e.target.closest('[data-chip]'); if (c) { ui.chip = c.dataset.chip; drawList(); return; }
+    const mo = e.target.closest('[data-mon]'); if (mo) { $('selM').value = mo.dataset.mon; $('selM').onchange({ target: $('selM') }); return; }
     const w = e.target.closest('[data-wk]'); if (w) { ui.wk = +w.dataset.wk ? PJ.addDays(ui.wk, +w.dataset.wk) : monOf(BASE); drawCal(); return; }
     const h = e.target.closest('a.ho[data-u]'); if (h) openCard(h.dataset.u);
   });
@@ -325,7 +354,10 @@
   $('dlgBg').addEventListener('click', e => { if (e.target === $('dlgBg') || e.target.id === 'dlgX') closeCard(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
 
-  function draw() { drawSummary(); drawWeeks(); drawRec(); if (VIEW === 'ship') drawMonths(); drawList(); }
+  function draw() {
+    $('src').innerHTML = SRC ? ' · <span class="sg hold">' + PJ.ymLabel(ui.m) + ' 마감 판 보는 중 — ' + esc(SRC.file_name) + ' (' + PJ.md(BASE) + ' 기준)</span>' : '';
+    drawSummary(); drawMonths(); drawWeeks(); drawRec(); drawList();
+  }
   draw();
 })();
 </script>

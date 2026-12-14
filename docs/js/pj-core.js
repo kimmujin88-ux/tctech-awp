@@ -166,6 +166,41 @@
     return rows;
   }
 
+  /* ---------- 월 마감 판 ----------
+     마감월 = 파일 이름의 날짜(_YYMMDD) — 1행 날짜는 파일을 연 날로 바뀌므로 쓰지 않는다 */
+  function closeDateOf(fileName, baseDate) {
+    const m = String(fileName || '').match(/_(\d{2})(\d{2})(\d{2})(?:\D|$)/);
+    if (m && +m[2] >= 1 && +m[2] <= 12) { const dd = '20' + m[1] + '-' + m[2] + '-' + m[3]; if (!isNaN(t(dd))) return dd; }
+    return baseDate || null;
+  }
+  const CLOSE_KEYS = ['ga', 'yj', 'erp', 'dj', 'st', 'sh', 'back'];
+  /* 그 달 모델별 집계 — 백쉽 · 폐기 제외 (백쉽 재출하는 따로) */
+  function closeStats(parsed, m) {
+    const out = {};
+    parsed.sheets.forEach(s => {
+      const o = {}; CLOSE_KEYS.forEach(k => o[k] = 0);
+      s.units.forEach(u => {
+        if (u.back) { if (actIn(u, 'sh', m)) o.back++; return; }
+        if (u.scrap) return;
+        ['ga', 'yj', 'dj', 'sh'].forEach(k => { if (actIn(u, k, m)) o[k]++; });
+        if (u.erpYj && u.erpYj.m === m && /등록/.test(u.erpYj.kind || '등록')) o.erp++;
+        if (u.settle && u.settle.kind === '정산' && u.settle.m === m) o.st++;
+      });
+      out[s.name] = o;
+    });
+    return out;
+  }
+  async function loadClosings(sb) {
+    const { data, error } = await sb.from('pj_closings').select('month,file_name,close_date,base_date,uploaded_at,stats').order('month');
+    if (error) throw error;
+    return data || [];
+  }
+  async function loadClosing(sb, m) {
+    const { data, error } = await sb.from('pj_closings').select('month,file_name,close_date,data').eq('month', m).maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
   /* ---------- Supabase ---------- */
   async function loadLatest(sb, withData) {
     const cols = 'id,file_name,base_date,uploaded_at,summary' + (withData ? ',data' : '');
@@ -181,5 +216,6 @@
   }
 
   Object.assign(PJ, { OP_START, STAGE_NAME, ORDER, ym, days, addDays, md, ymLabel, addMonths, weeksOfMonth, workdays,
-    normal, stage, locOf, isLate, actIn, planIn, current, unitLabel, compact, summarize, diff, reconcile, vendorCode, loadLatest, loadPurchase });
+    normal, stage, locOf, isLate, actIn, planIn, current, unitLabel, compact, summarize, diff, reconcile, vendorCode, loadLatest, loadPurchase,
+    closeDateOf, CLOSE_KEYS, closeStats, loadClosings, loadClosing });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

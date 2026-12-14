@@ -43,6 +43,24 @@
   </div>
 
   <div class="card">
+    <h2>월 마감 판 <small>그 달 마지막 날의 공정현황 파일 — 월별 실적의 기준으로 따로 보관 (여러 개 한 번에 가능)</small></h2>
+    <label class="drop" id="cDrop" tabindex="0" style="padding:18px">
+      <b>월말 엑셀 파일들을 끌어다 놓거나, 눌러서 고르세요</b>
+      마감월은 파일 이름의 날짜로 정합니다 (예: _261130 → 2026년 11월). 같은 달을 다시 올리면 바꿔 끼웁니다.
+      <input type="file" id="cFile" accept=".xlsx,.xlsm,.xls" multiple hidden>
+    </label>
+    <div id="cMsg" class="note"></div>
+    <div id="cDraft" hidden>
+      <div class="scroll" style="margin-top:8px"><table class="t" id="cTable"></table></div>
+      <div class="bar" style="margin-top:8px"><span class="note" id="cNote"></span><span class="sp"></span>
+        <button class="btn" id="cCancel" type="button">취소</button>
+        <button class="btn pri" id="cApply" type="button">마감 판으로 저장</button></div>
+    </div>
+    <h2 style="margin-top:10px">보관된 마감 판</h2>
+    <div class="scroll"><table class="t" id="cHist"></table></div>
+  </div>
+
+  <div class="card">
     <h2>올린 이력 <small>최근 20회 · 원본 엑셀은 최근 20회 보관</small></h2>
     <div class="scroll"><table class="t" id="hist"></table></div>
     <div class="note">맨 위(최신) 판을 취소하면 바로 전 판이 다시 기준이 됩니다.</div>
@@ -167,6 +185,74 @@
   drop.addEventListener('drop', e => take(e.dataTransfer.files[0]));
   drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
   history();
+
+  /* ---------- 월 마감 판 ---------- */
+  const CK = PJ.CLOSE_KEYS, CN = { ga: '가접', yj: '용접', erp: 'ERP 등록', dj: '도장', st: '정산', sh: '출하', back: '백쉽 재출하' };
+  let cDraft = [], cHave = [];
+  const tot = stats => { const o = {}; CK.forEach(k => o[k] = 0); Object.values(stats || {}).forEach(s => CK.forEach(k => o[k] += s[k] || 0)); return o; };
+  async function cHistory() {
+    try { cHave = await PJ.loadClosings(sb); }
+    catch (e) { $('cHist').innerHTML = '<tr><td class="err">' + (/pj_closings/.test(e.message) ? '월 마감 표가 아직 없습니다 — supabase/003_closings.sql 을 먼저 실행하세요.' : esc(e.message)) + '</td></tr>'; return; }
+    if (!cHave.length) { $('cHist').innerHTML = '<tr><td class="empty">아직 보관된 마감 판이 없습니다.</td></tr>'; return; }
+    $('cHist').innerHTML = '<thead><tr><th>마감월</th><th>파일</th><th>저장</th>' + CK.map(k => '<th>' + CN[k] + '</th>').join('') + '<th></th></tr></thead><tbody>' +
+      cHave.slice().reverse().map(r => { const T = tot(r.stats);
+        return '<tr><td><b>' + PJ.ymLabel(r.month) + '</b></td><td>' + esc(r.file_name) + '</td><td>' + new Date(r.uploaded_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</td>' +
+          CK.map(k => '<td class="n">' + T[k] + '</td>').join('') + '<td class="c"><button class="btn" type="button" data-cdel="' + r.month + '">삭제</button></td></tr>'; }).join('') + '</tbody>';
+  }
+  $('cHist').addEventListener('click', async e => {
+    const m = e.target.dataset && e.target.dataset.cdel; if (!m) return;
+    if (!confirm(PJ.ymLabel(m) + ' 마감 판을 삭제할까요?')) return;
+    const { error } = await sb.from('pj_closings').delete().eq('month', m);
+    if (error) alert('삭제 실패: ' + error.message); else { cHistory(); notify(); }
+  });
+  const notify = () => { try { window.parent.postMessage({ tca: 'pj-uploaded' }, location.origin); } catch (e) {} };
+
+  async function cTake(files) {
+    files = [...files].filter(f => /\.xls[xm]?$/i.test(f.name)); if (!files.length) return;
+    $('cDraft').hidden = true; cDraft = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i]; $('cMsg').textContent = '읽는 중… (' + (i + 1) + '/' + files.length + ') ' + f.name;
+      await new Promise(r => setTimeout(r, 0));
+      try {
+        const wb = XLSX.read(await readFile(f), { type: 'array' });
+        const parsed = PJ.compact(PJ.parseWorkbook(XLSX, wb));
+        if (!parsed.sheets.length) throw new Error('범위 안의 시트를 찾지 못했습니다');
+        const cd = PJ.closeDateOf(f.name, parsed.baseDate), m = PJ.ym(cd);
+        cDraft.push({ name: f.name, cd, m, parsed, stats: PJ.closeStats(parsed, m), issues: (parsed.issues || []).length, byName: cd !== parsed.baseDate || /_\d{6}/.test(f.name) });
+      } catch (err) { cDraft.push({ name: f.name, err: err.message || String(err) }); }
+    }
+    cDraft.sort((a, b) => String(a.m || '').localeCompare(String(b.m || '')));
+    const dup = {}; cDraft.forEach(d => { if (d.m) dup[d.m] = (dup[d.m] || 0) + 1; });
+    $('cMsg').textContent = '';
+    $('cTable').innerHTML = '<thead><tr><th>마감월</th><th>파일</th><th>1행 날짜</th>' + CK.map(k => '<th>' + CN[k] + '</th>').join('') + '<th>비고</th></tr></thead><tbody>' +
+      cDraft.map(d => { if (d.err) return '<tr><td>—</td><td>' + esc(d.name) + '</td><td colspan="' + (CK.length + 2) + '" class="err">읽지 못함: ' + esc(d.err) + '</td></tr>';
+        const T = tot(d.stats), have = cHave.some(c => c.month === d.m);
+        const notes = [have ? '<span class="k-warn">기존 판 바꿔 끼움</span>' : '', dup[d.m] > 1 ? '<span class="err">같은 달 파일이 2개 — 뒤 파일이 남음</span>' : '', d.issues ? '확인 필요 ' + d.issues + '건' : ''].filter(Boolean).join(' · ');
+        return '<tr><td><b>' + PJ.ymLabel(d.m) + '</b></td><td>' + esc(d.name) + '</td><td class="c">' + PJ.md(d.parsed.baseDate) + '</td>' + CK.map(k => '<td class="n">' + T[k] + '</td>').join('') + '<td>' + notes + '</td></tr>'; }).join('') + '</tbody>';
+    $('cNote').textContent = '숫자 = 그 달 실적 대수 (엑셀 날짜 기준 · 백쉽 · 폐기 제외). ERP 등록 = 「N월등록」 · 정산 = 「N월정산」.';
+    $('cDraft').hidden = false;
+  }
+  $('cApply').addEventListener('click', async () => {
+    const ok = cDraft.filter(d => !d.err); if (!ok.length) return;
+    const btn = $('cApply'); btn.disabled = true;
+    let done = 0; const fail = [];
+    for (const d of ok) {
+      btn.textContent = '저장 중… ' + (done + 1) + '/' + ok.length;
+      const { error } = await sb.from('pj_closings').upsert({ month: d.m, file_name: d.name, close_date: d.cd, base_date: d.parsed.baseDate, uploaded_at: new Date().toISOString(), stats: d.stats, data: d.parsed });
+      if (error) fail.push(d.name + ': ' + error.message); else done++;
+    }
+    btn.disabled = false; btn.textContent = '마감 판으로 저장';
+    $('cMsg').innerHTML = '<span class="k-ok">' + done + '개 달을 저장했습니다.</span>' + (fail.length ? ' <span class="err">실패: ' + esc(fail.join(' / ')) + '</span>' : '');
+    cDraft = []; $('cDraft').hidden = true; cHistory(); notify();
+  });
+  $('cCancel').addEventListener('click', () => { cDraft = []; $('cDraft').hidden = true; });
+  const cDrop = $('cDrop');
+  $('cFile').addEventListener('change', e => { cTake(e.target.files); e.target.value = ''; });
+  ['dragenter', 'dragover'].forEach(ev => cDrop.addEventListener(ev, e => { e.preventDefault(); cDrop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => cDrop.addEventListener(ev, e => { e.preventDefault(); cDrop.classList.remove('over'); }));
+  cDrop.addEventListener('drop', e => cTake(e.dataTransfer.files));
+  cDrop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('cFile').click(); } });
+  cHistory();
 })();
 </script>
 </body>
