@@ -6,19 +6,168 @@
 <meta name="robots" content="noindex,nofollow">
 <title>TC TECH 고소차 프레임 통합 관리</title>
 <style>
-  html,body{height:100%;margin:0}
-  body{display:grid;place-items:center;background:#111;color:#E6E6E6;
-       font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
-  .box{text-align:center;padding:32px}
-  h1{font-size:28px;margin:0 0 10px}
-  p{margin:4px 0;color:#9A9A9A;font-size:15px}
+  :root{--ink:#0B1622;--paper:#F7F8FA;--rule:#D6DBE0;--muted:#64748B;--accent:#17456B;--bad:#A3182B;
+        --font:"Pretendard Variable","Pretendard",-apple-system,"Malgun Gothic","맑은 고딕",sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:var(--font);background:var(--paper);color:var(--ink);font-size:13px;-webkit-font-smoothing:antialiased}
+  [hidden]{display:none!important}
+
+  /* 로그인 */
+  #login{min-height:100%;display:grid;place-items:center;background:#111;padding:24px}
+  .lg{width:100%;max-width:360px;background:#1C1C1C;border:1px solid #2E2E2E;border-radius:10px;padding:28px 26px 24px;color:#E6E6E6}
+  .lg h1{font-size:19px;font-weight:700;margin-bottom:4px}
+  .lg p.sub{color:#9A9A9A;font-size:12.5px;margin-bottom:22px}
+  .lg label{display:block;font-size:12px;color:#BDBDBD;margin:12px 0 5px}
+  .lg input{width:100%;height:38px;border-radius:6px;border:1px solid #3A3A3A;background:#111;color:#F2F2F2;padding:0 11px;font:inherit;font-size:14px}
+  .lg input:focus{outline:2px solid #2F8FE8;outline-offset:0;border-color:#2F8FE8}
+  .lg button{width:100%;height:40px;margin-top:20px;border:0;border-radius:6px;background:#2F8FE8;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  .lg button:disabled{opacity:.6;cursor:default}
+  .lg .err{min-height:18px;margin-top:12px;color:#FF8A8A;font-size:12.5px}
+
+  /* 프레임 */
+  #app{height:100%;display:grid;grid-template-rows:40px 1fr 34px}
+  .hd{background:var(--ink);color:#fff;display:flex;align-items:center;gap:12px;padding:0 14px}
+  .hd b{font-size:14px;font-weight:600}
+  .hd .right{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:#C0CCD8}
+  .hd button{height:26px;padding:0 10px;border-radius:4px;border:1px solid #3B5068;background:transparent;color:#DCE6F0;font:inherit;font-size:12px;cursor:pointer}
+  .hd button:hover{background:#17293D}
+  .body{position:relative;min-height:0;background:#fff}
+  .body iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .ph{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted);gap:6px}
+  .ph b{font-size:16px;color:var(--ink)}
+
+  /* 하단 시트 탭 (엑셀 방식) */
+  .sheetbar{display:flex;align-items:stretch;gap:2px;background:#E4E8EC;border-top:1px solid var(--rule);padding:0 8px;overflow-x:auto}
+  .sheetbar button{display:flex;align-items:center;gap:6px;border:0;border-bottom:3px solid transparent;background:transparent;
+    padding:0 14px;font:inherit;font-size:12.5px;color:#3A4654;cursor:pointer;white-space:nowrap}
+  .sheetbar button i{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .sheetbar button:hover{background:#EEF1F4}
+  .sheetbar button[aria-selected="true"]{background:#fff;color:var(--ink);font-weight:600;border-bottom-color:var(--tab)}
+  .sheetbar button.later{color:#8B96A3}
+  .sheetbar .sep{width:1px;background:#C3CBD3;margin:7px 6px}
 </style>
 </head>
 <body>
-<div class="box">
-  <h1>TC TECH 고소차 프레임 통합 관리</h1>
-  <p>준비 중입니다</p>
-  <p>배포 연결 확인용 페이지</p>
-</div>
+
+<section id="login" hidden>
+  <form class="lg" id="lgForm" autocomplete="on">
+    <h1>TC TECH 고소차 프레임 통합 관리</h1>
+    <p class="sub">관리자 로그인</p>
+    <label for="lgEmail">이메일</label>
+    <input id="lgEmail" type="email" autocomplete="username" required>
+    <label for="lgPw">비밀번호</label>
+    <input id="lgPw" type="password" autocomplete="current-password" required>
+    <button id="lgBtn" type="submit">로그인</button>
+    <div class="err" id="lgErr" role="alert"></div>
+  </form>
+</section>
+
+<section id="app" hidden>
+  <header class="hd">
+    <b>TC TECH 고소차 프레임 통합 관리</b>
+    <div class="right"><span id="who"></span><button id="logout" type="button">로그아웃</button></div>
+  </header>
+  <div class="body" id="body"></div>
+  <nav class="sheetbar" id="sheets" role="tablist" aria-label="시트"></nav>
+</section>
+
+<script src="vendor/supabase.js"></script>
+<script src="js/common.js"></script>
+<script>
+(function () {
+  'use strict';
+  const sb = TCA.sb;
+  /* 시트 탭 — 설계서 INT-000. page 가 있는 탭만 지금 열림, 나머지는 개발 단계 안내 */
+  const SHEETS = [
+    { id: 'dash',   name: '대시보드',   color: '#3b4149', stage: 5 },
+    { id: 'buy',    name: '구매',       color: '#1f5fa9', page: 'purchase.html' },
+    { id: 'weld',   name: '가접·용접',  color: '#1f7a44', stage: 2 },
+    { id: 'paint',  name: '도장',       color: '#c2410c', stage: 2 },
+    { id: 'pack',   name: '포장(보류)', color: '#c4b5fd', stage: 3, note: '공정현황 엑셀에 포장 칸이 생기면 열립니다.' },
+    { id: 'ship',   name: '출하',       color: '#be123c', stage: 3 },
+    { id: 'close',  name: '업체 마감',  color: '#7c3aed', stage: 4 },
+    { sep: true },
+    { id: 'upload', name: '자료 올리기', color: '#64748b', stage: 2 },
+    { id: 'set',    name: '설정',       color: '#64748b', stage: 6 }
+  ];
+  const $ = id => document.getElementById(id);
+  const frames = {};
+  let current = null;
+
+  function show(which) { $('login').hidden = which !== 'login'; $('app').hidden = which !== 'app'; }
+
+  function buildSheets() {
+    const bar = $('sheets'); bar.innerHTML = '';
+    SHEETS.forEach(s => {
+      if (s.sep) { const d = document.createElement('span'); d.className = 'sep'; bar.appendChild(d); return; }
+      const b = document.createElement('button');
+      b.type = 'button'; b.role = 'tab'; b.dataset.id = s.id; b.style.setProperty('--tab', s.color);
+      b.innerHTML = '<i style="background:' + s.color + '"></i>' + s.name;
+      if (!s.page) { b.classList.add('later'); b.title = s.stage + '단계에서 열립니다'; }
+      b.onclick = () => openSheet(s.id);
+      bar.appendChild(b);
+    });
+  }
+
+  function openSheet(id) {
+    const s = SHEETS.find(x => x.id === id) || SHEETS.find(x => x.id === 'buy');
+    current = s.id; localStorage.setItem('tca-sheet', s.id);
+    document.querySelectorAll('#sheets button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.id === s.id)));
+    const body = $('body');
+    Object.values(frames).forEach(f => f.hidden = true);
+    const old = body.querySelector('.ph'); if (old) old.remove();
+    if (s.page) {
+      if (!frames[s.id]) {   // 한 번 연 시트는 숨겼다가 다시 보여 준다 — 입력 중인 내용이 사라지지 않게
+        const f = document.createElement('iframe'); f.src = s.page; f.title = s.name; body.appendChild(f); frames[s.id] = f;
+      }
+      frames[s.id].hidden = false;
+    } else {
+      const ph = document.createElement('div'); ph.className = 'ph';
+      ph.innerHTML = '<b>' + s.name + '</b><span>' + (s.note || '개발 ' + s.stage + '단계에서 열립니다.') + '</span>';
+      body.appendChild(ph);
+    }
+  }
+
+  function dirtyFrames() {
+    return Object.values(frames).some(f => {
+      try { const st = f.contentWindow.appStorageStatus && f.contentWindow.appStorageStatus(); return st && (st.dirty || st.saving); }
+      catch (e) { return false; }
+    });
+  }
+
+  async function enter() {
+    const me = await TCA.currentAdmin();
+    if (!me) { show('login'); $('lgEmail').focus(); return; }
+    if (me.denied) {
+      await sb.auth.signOut();
+      show('login'); $('lgErr').textContent = '관리자 권한이 없는 계정입니다. 관리자에게 권한을 요청하세요.'; return;
+    }
+    $('who').textContent = (me.profile.name || me.user.email) + ' (관리자)';
+    show('app'); buildSheets(); openSheet(localStorage.getItem('tca-sheet') || 'buy');
+  }
+
+  $('lgForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('lgBtn'); btn.disabled = true; $('lgErr').textContent = '';
+    const { error } = await sb.auth.signInWithPassword({ email: $('lgEmail').value.trim(), password: $('lgPw').value });
+    btn.disabled = false;
+    if (error) { $('lgErr').textContent = /invalid/i.test(error.message) ? '이메일 또는 비밀번호가 맞지 않습니다.' : '로그인 실패: ' + error.message; return; }
+    $('lgPw').value = '';
+    enter();
+  });
+
+  $('logout').addEventListener('click', async () => {
+    if (dirtyFrames() && !confirm('아직 저장되지 않은 변경이 있습니다. 그래도 로그아웃할까요?')) return;
+    await sb.auth.signOut();
+    Object.keys(frames).forEach(k => { frames[k].remove(); delete frames[k]; });
+    show('login');
+  });
+
+  window.addEventListener('beforeunload', e => { if (dirtyFrames()) { e.preventDefault(); e.returnValue = ''; } });
+
+  enter();
+})();
+</script>
 </body>
 </html>
