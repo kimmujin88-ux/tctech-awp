@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>자료 올리기 — TC TECH 고소차 프레임 통합 관리</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="page" id="page">
+  <div class="bar"><h1>자료 올리기</h1><span class="meta">공정현황 엑셀 (INT-800)</span></div>
+
+  <div class="card">
+    <h2>공정현황 엑셀 <small>그날 작업이 끝난 시점의 파일을 올립니다 · 실적은 올린 날이 아니라 엑셀에 적힌 날짜로 집계</small></h2>
+    <label class="drop" id="drop" tabindex="0">
+      <b>여기에 엑셀 파일을 끌어다 놓거나, 눌러서 고르세요</b>
+      (수출) 미주향 공정 진행 현황_YYMMDD.xlsx
+      <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
+    </label>
+    <div id="msg" class="note"></div>
+  </div>
+
+  <div id="result" hidden>
+    <div class="card">
+      <h2>1. 판독 결과 <small id="rMeta"></small></h2>
+      <div class="scroll"><table class="t" id="rTable"></table></div>
+      <div class="note" id="rExcl"></div>
+    </div>
+    <div class="card">
+      <h2>2. 확인 필요 <small id="iMeta"></small></h2>
+      <div id="issues"></div>
+    </div>
+    <div class="card">
+      <h2>3. 직전 판과 달라진 점 <small id="dMeta"></small></h2>
+      <div class="scroll"><table class="t" id="dTable"></table></div>
+      <div class="note">새 실적 = 직전 판보다 늘어난 실적 대수(엑셀 날짜 기준). 실적 취소 = 줄어든 대수. 계획 변경 = 계획일이 바뀐 대수(근사).</div>
+    </div>
+    <div class="bar"><span class="sp"></span>
+      <button class="btn" id="cancel" type="button">취소</button>
+      <button class="btn pri" id="apply" type="button">이대로 반영</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>올린 이력 <small>최근 20회 · 원본 엑셀은 최근 20회 보관</small></h2>
+    <div class="scroll"><table class="t" id="hist"></table></div>
+    <div class="note">맨 위(최신) 판을 취소하면 바로 전 판이 다시 기준이 됩니다.</div>
+  </div>
+</div>
+
+<script src="vendor/supabase.js"></script>
+<script src="js/common.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="js/pj-parse.js"></script>
+<script src="js/pj-core.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const $ = id => document.getElementById(id), sb = TCA.sb;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const me = await TCA.currentAdmin();
+  if (!me || me.denied) { if (window.top === window) location.replace('index.html'); else $('page').innerHTML = '<div class="empty">로그인이 필요합니다. 새로고침하세요.</div>'; return; }
+
+  let draft = null;   // {file, b64, parsed, summary}
+  const STG = ['in', 'ga', 'yj', 'dj', 'pk', 'sh'];
+
+  async function history() {
+    const { data, error } = await sb.from('pj_uploads').select('id,file_name,base_date,uploaded_at,summary').order('id', { ascending: false }).limit(20);
+    if (error) { $('hist').innerHTML = '<tr><td class="err">' + esc(error.message) + '</td></tr>'; return; }
+    if (!data.length) { $('hist').innerHTML = '<tr><td class="empty">아직 올린 파일이 없습니다.</td></tr>'; return; }
+    $('hist').innerHTML = '<thead><tr><th>#</th><th>올린 시각</th><th>파일</th><th>기준일</th><th>호기</th><th>확인 필요</th><th></th></tr></thead><tbody>' +
+      data.map((r, i) => {
+        const s = r.summary || {}, n = Object.values(s.sheets || {}).reduce((a, x) => a + x.n, 0);
+        const at = new Date(r.uploaded_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        return '<tr><td class="n">' + r.id + '</td><td>' + at + '</td><td>' + esc(r.file_name) + '</td><td class="c">' + esc(r.base_date || '') +
+          '</td><td class="n">' + n.toLocaleString() + '</td><td class="n">' + ((s.issues || []).length) + '</td><td class="c">' +
+          (i === 0 ? '<button class="btn" data-undo="' + r.id + '" type="button">이 판 취소</button>' : '') + '</td></tr>';
+      }).join('') + '</tbody>';
+  }
+  $('hist').addEventListener('click', async e => {
+    const id = e.target.dataset && e.target.dataset.undo; if (!id) return;
+    if (!confirm('#' + id + ' 판을 취소할까요? 바로 전 판이 다시 기준이 됩니다.')) return;
+    const { error } = await sb.from('pj_uploads').delete().eq('id', id);
+    if (error) alert('취소 실패: ' + error.message); else history();
+  });
+
+  function readFile(f) {
+    return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsArrayBuffer(f); });
+  }
+  function b64(buf) { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); }
+
+  async function take(f) {
+    if (!f) return;
+    $('msg').textContent = '읽는 중… ' + f.name; $('result').hidden = true; draft = null;
+    try {
+      const buf = await readFile(f);
+      const wb = XLSX.read(buf, { type: 'array' });
+      const parsed = PJ.compact(PJ.parseWorkbook(XLSX, wb));
+      if (!parsed.sheets.length) throw new Error('범위 안의 시트(S45XC · S85XC · Z80 · GS4655)를 찾지 못했습니다.');
+      const summary = PJ.summarize(parsed);
+      const prev = await PJ.loadLatest(sb, false);
+      draft = { name: f.name, b64: b64(buf), parsed, summary, prev };
+      render();
+      $('msg').textContent = '';
+    } catch (err) { $('msg').innerHTML = '<span class="err">읽지 못했습니다: ' + esc(err.message || err) + '</span>'; }
+  }
+
+  function render() {
+    const { parsed, summary, prev } = draft, base = parsed.baseDate, m = PJ.ym(base);
+    $('rMeta').textContent = draft.name + ' · 기준일 ' + base + ' (1행 날짜) · 휴일 ' + parsed.holidays.length + '일';
+    const cnt = (s, k) => Object.entries(s.c[k].a).filter(([d]) => d.startsWith(m)).reduce((a, [, n]) => a + n, 0);
+    const ok = v => v ? '<span class="sg ok">✓</span>' : '<span class="sg na">—</span>';
+    $('rTable').innerHTML = '<thead><tr><th>시트</th><th>호기</th><th>백쉽</th><th>폐기</th><th>홀딩</th><th>단품입고 열</th><th>가접</th><th>용접</th><th>ERP(용접)</th><th>도장</th><th>정산</th><th>포장</th><th>출하</th>' +
+      '<th>' + (+m.slice(5)) + '월 단품입고</th><th>가접</th><th>용접</th><th>도장</th><th>출하</th></tr></thead><tbody>' +
+      Object.entries(summary.sheets).map(([n, s]) => {
+        const r = s.recog || {};
+        if (s.error) return '<tr><td>' + esc(n) + '</td><td colspan="17" class="err">' + esc(s.error) + '</td></tr>';
+        return '<tr><td><b>' + esc(n) + '</b></td><td class="n">' + s.n + '</td><td class="n">' + s.back + '</td><td class="n">' + s.scrap + '</td><td class="n">' + s.hold +
+          '</td><td>' + esc(r['단품입고'] || '없음') + '</td><td class="c">' + ok(r['가접']) + '</td><td class="c">' + ok(r['용접']) + '</td><td class="c">' + ok(r['ERP(용접)']) +
+          '</td><td class="c">' + ok(r['도장']) + '</td><td class="c">' + ok(r['도장 정산']) + '</td><td class="c">' + (r['포장'] ? ok(1) : '<span class="sg na">칸 없음</span>') + '</td><td class="c">' + ok(r['출하']) +
+          '</td>' + ['in', 'ga', 'yj', 'dj', 'sh'].map(k => '<td class="n">' + cnt(s, k) + '</td>').join('') + '</tr>';
+      }).join('') + '</tbody>';
+    $('rExcl').textContent = parsed.excluded.length ? '제외한 시트 (범위 밖): ' + parsed.excluded.join(' · ') : '';
+
+    const iss = parsed.issues || [];
+    $('iMeta').textContent = iss.length ? iss.length + '건 — 반영은 가능합니다' : '';
+    $('issues').innerHTML = iss.length ? '<table class="t"><thead><tr><th>시트</th><th>엑셀 행</th><th>내용</th></tr></thead><tbody>' +
+      iss.map(i => '<tr><td>' + esc(i.sheet) + '</td><td class="n">' + (i.row || '') + '</td><td>' + esc(i.msg) + '</td></tr>').join('') + '</tbody></table>'
+      : '<div class="note">없음</div>';
+
+    if (!prev) { $('dMeta').textContent = '첫 업로드 — 비교할 직전 판이 없습니다'; $('dTable').innerHTML = ''; }
+    else {
+      $('dMeta').textContent = '직전 판 #' + prev.id + ' (' + prev.file_name + ' · 기준일 ' + (prev.base_date || '') + ')';
+      const d = PJ.diff(prev.summary, summary);
+      const cell = x => (x.plus ? '<span class="plus">+' + x.plus + '</span>' : '') + (x.minus ? ' <span class="minus">−' + x.minus + '</span>' : '') || '·';
+      const dates = o => Object.entries(o).sort().map(([d, n]) => PJ.md(d) + ' ' + n).join(', ');
+      $('dTable').innerHTML = '<thead><tr><th>시트</th><th>호기 수</th>' + STG.map(k => '<th>' + PJ.STAGE_NAME[k] + ' 실적</th>').join('') + '<th>계획 변경</th><th>새 실적 날짜</th></tr></thead><tbody>' +
+        d.map(r => '<tr><td><b>' + esc(r.name) + '</b></td><td class="n">' + (r.units == null ? '새 시트' : (r.units > 0 ? '+' : '') + r.units) + '</td>' +
+          STG.map(k => '<td class="c">' + cell(r.act[k]) + '</td>').join('') +
+          '<td class="n">' + STG.reduce((a, k) => a + r.plan[k], 0) + '</td><td class="note">' +
+          STG.filter(k => Object.keys(r.actDates[k]).length).map(k => PJ.STAGE_NAME[k] + ': ' + dates(r.actDates[k])).join(' · ') + '</td></tr>').join('') + '</tbody>';
+      if (prev.base_date && parsed.baseDate < prev.base_date) $('dMeta').innerHTML += ' <span class="err">— 올리는 파일의 기준일이 직전 판보다 이릅니다. 파일을 확인하세요.</span>';
+    }
+    $('result').hidden = false;
+  }
+
+  $('apply').addEventListener('click', async () => {
+    if (!draft) return;
+    const btn = $('apply'); btn.disabled = true; btn.textContent = '반영 중…';
+    try {
+      const { data, error } = await sb.from('pj_uploads').insert({ file_name: draft.name, base_date: draft.parsed.baseDate, summary: draft.summary, data: draft.parsed }).select('id').single();
+      if (error) throw error;
+      const f = await sb.from('pj_files').insert({ upload_id: data.id, b64: draft.b64 });
+      $('msg').innerHTML = '<span class="k-ok">반영했습니다 — #' + data.id + '</span>' + (f.error ? ' <span class="err">(원본 보관 실패: ' + esc(f.error.message) + ')</span>' : '');
+      draft = null; $('result').hidden = true; history();
+      try { window.parent.postMessage({ tca: 'pj-uploaded' }, location.origin); } catch (e) {}
+    } catch (err) { alert('반영 실패: ' + (err.message || err)); }
+    finally { btn.disabled = false; btn.textContent = '이대로 반영'; }
+  });
+  $('cancel').addEventListener('click', () => { draft = null; $('result').hidden = true; });
+
+  const drop = $('drop');
+  $('file').addEventListener('change', e => { take(e.target.files[0]); e.target.value = ''; });
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => take(e.dataTransfer.files[0]));
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } });
+  history();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>공정 — TC TECH 고소차 프레임 통합 관리</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="page" id="page"><div class="empty">불러오는 중…</div></div>
+<div class="dlg-bg" id="dlgBg" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+
+<script src="vendor/supabase.js"></script>
+<script src="js/common.js"></script>
+<script src="js/pj-core.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const $ = id => document.getElementById(id), sb = TCA.sb;
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const VIEW = new URLSearchParams(location.search).get('v') === 'paint' ? 'paint' : 'weld';
+  const page = $('page');
+
+  const me = await TCA.currentAdmin();
+  if (!me || me.denied) { if (window.top === window) location.replace('index.html'); else page.innerHTML = '<div class="empty">로그인이 필요합니다. 새로고침하세요.</div>'; return; }
+
+  let up, P, purchase = null;
+  try {
+    up = await PJ.loadLatest(sb, true);
+    if (VIEW === 'weld') purchase = await PJ.loadPurchase(sb).catch(() => null);
+  } catch (e) { page.innerHTML = '<div class="empty err">불러오기 실패: ' + esc(e.message) + '</div>'; return; }
+  if (!up) { page.innerHTML = '<div class="empty">아직 올린 공정현황이 없습니다.<br>아래 <b>자료 올리기</b> 탭에서 공정현황 엑셀을 올리세요.</div>'; return; }
+  P = up.data;
+  const BASE = P.baseDate, H = P.holidays || [];
+  const ui = { m: PJ.ym(BASE), sheet: '', chip: 'month' };
+
+  /* ---------- 도우미 ---------- */
+  const units = () => P.sheets.flatMap((s, si) => (!ui.sheet || ui.sheet === s.name) ? s.units.map((u, ui2) => ({ s, si, u, id: si + ':' + ui2 })).filter(x => PJ.normal(x.u)) : []);
+  const sheets = () => P.sheets.filter(s => !ui.sheet || ui.sheet === s.name);
+  const d = x => x && x.d ? PJ.md(x.d) : (x && x.t ? '<span class="sg ' + (x.c === 'hold' ? 'hold' : x.c === 'scrap' ? 'bad' : x.c === 'na' ? 'na' : 'wip') + '">' + esc(x.t) + '</span>' : '');
+  const g = (u, k, w) => u.st[k] && u.st[k][w];
+  function sig(st) {
+    const tail = st.n && st.s !== 'late' ? ' <span class="sg late">지연 ' + st.n + '일</span>' : '';
+    return sig0(st) + tail;
+  }
+  function sig0(st) {
+    switch (st.s) {
+      case 'done': return '<span class="sg done">완료</span>';
+      case 'late': return '<span class="sg late">지연 ' + st.n + '일</span>';
+      case 'plan': return '<span class="sg plan">예정 ' + PJ.md(st.p) + '</span>';
+      case 'hold': return '<span class="sg hold">' + esc(st.t || '홀딩') + '</span>';
+      case 'wip': return '<span class="sg wip">' + esc(st.t) + '</span>';
+      case 'wait': return '<span class="sg plan">' + esc(st.t) + '</span>';
+      case 'fix': return '<span class="sg bad">' + esc(st.t) + '</span>';
+      case 'packed': return '<span class="sg packed">' + esc(st.t) + '</span>';
+      case 'scrap': return '<span class="sg bad">' + esc(st.t) + '</span>';
+      case 'na': return '<span class="sg na">' + esc(st.t) + '</span>';
+      default: return '';
+    }
+  }
+  /* 이 탭 단계들 중 아직 안 끝난 첫 단계의 신호 */
+  function statusOf(u, keys) {
+    for (const k of keys) { const st = PJ.stage(u, k, BASE); if (st.s !== 'done' && st.s !== 'na') return { k, st }; }
+    return { k: null, st: { s: 'done' } };
+  }
+  const monthOpts = () => { const o = []; for (let i = -4; i <= 3; i++) o.push(PJ.addMonths(PJ.ym(BASE), i)); return o; };
+  const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '—';
+  const yjErpMissing = (u, m) => { const a = g(u, 'yj', 'a'); if (!a || !a.d) return false; const am = PJ.ym(a.d); return (am === m || am === PJ.addMonths(m, -1)) && !(u.erpYj && u.erpYj.m); };
+  const waitDays = u => { const a = g(u, 'yj', 'a'); return a && a.d ? PJ.days(a.d, BASE) : null; };
+  const paintWaiting = u => { const a = g(u, 'yj', 'a'); if (!a || !a.d || u.hold) return false; return ['plan', 'late', 'wait', 'none'].includes(PJ.stage(u, 'dj', BASE).s); };
+  const settleGap = (u, m) => { const a = g(u, 'dj', 'a'), da = !!(a && a.d && PJ.ym(a.d) === m), sm = !!(u.settle && u.settle.kind === '정산' && u.settle.m === m); return da !== sm; };
+
+  /* ---------- 틀 ---------- */
+  const staleDays = PJ.workdays(BASE, new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), H);
+  page.innerHTML =
+    '<div class="bar"><h1>' + (VIEW === 'weld' ? '가접 · 용접' : '도장') + '</h1>' +
+    '<select id="selM" aria-label="기준월">' + monthOpts().map(m => '<option value="' + m + '">' + PJ.ymLabel(m) + '</option>').join('') + '</select>' +
+    '<select id="selS" aria-label="모델"><option value="">전체 모델</option>' + P.sheets.map(s => '<option>' + esc(s.name) + '</option>').join('') + '</select>' +
+    '<span class="meta">공정현황 <b>' + PJ.md(BASE) + '</b> 판 · ' + esc(up.file_name) + ' · 올림 ' + new Date(up.uploaded_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) +
+    (staleDays >= 2 ? ' · <span class="k-late">근무일 ' + staleDays + '일째 새 파일 없음</span>' : '') + '</span>' +
+    '<span class="sp"></span><button class="btn" id="reload" type="button">새로고침</button></div>' +
+    '<div id="secSum" class="card"></div><div id="secWeek" class="card"></div><div id="secRec" class="card"></div><div id="secList" class="card"></div>';
+  $('selM').value = ui.m;
+  $('selM').onchange = e => { ui.m = e.target.value; draw(); };
+  $('selS').onchange = e => { ui.sheet = e.target.value; draw(); };
+  $('reload').onclick = () => location.reload();
+
+  /* ---------- 1. 요약 ---------- */
+  function drawSummary() {
+    const m = ui.m, rows = sheets().map(s => {
+      const U = s.units.filter(PJ.normal), c = f => U.filter(f).length;
+      if (VIEW === 'weld') return { n: s.name,
+        gp: c(u => PJ.planIn(u, 'ga', m)), ga: c(u => PJ.actIn(u, 'ga', m)), yp: c(u => PJ.planIn(u, 'yj', m)), ya: c(u => PJ.actIn(u, 'yj', m)),
+        lg: c(u => PJ.isLate(PJ.stage(u, 'ga', BASE))), ly: c(u => PJ.isLate(PJ.stage(u, 'yj', BASE))),
+        wip: c(u => ['ga', 'yj'].some(k => ['wip', 'fix'].includes(PJ.stage(u, k, BASE).s))), erp: c(u => yjErpMissing(u, m)) };
+      return { n: s.name,
+        dp: c(u => PJ.planIn(u, 'dj', m)), da: c(u => PJ.actIn(u, 'dj', m)), ld: c(u => PJ.isLate(PJ.stage(u, 'dj', BASE))),
+        wait: c(paintWaiting), wip: c(u => ['wip', 'fix'].includes(PJ.stage(u, 'dj', BASE).s)),
+        st: c(u => u.settle && u.settle.kind === '정산' && u.settle.m === m) };
+    });
+    const tot = {}; rows.forEach(r => Object.keys(r).forEach(k => { if (k !== 'n') tot[k] = (tot[k] || 0) + r[k]; }));
+    const n = v => '<td class="n">' + (v || 0) + '</td>', L = v => '<td class="n' + (v ? ' k-late' : '') + '">' + (v || 0) + '</td>';
+    let head, body;
+    if (VIEW === 'weld') {
+      head = '<tr><th rowspan="2">모델</th><th colspan="3">가접 (' + PJ.ymLabel(m) + ')</th><th colspan="3">용접 (' + PJ.ymLabel(m) + ')</th><th colspan="2">지연 (기준일)</th><th rowspan="2">진행 중</th><th rowspan="2">ERP 미등록</th></tr>' +
+        '<tr><th>계획</th><th>실적</th><th>달성</th><th>계획</th><th>실적</th><th>달성</th><th>가접</th><th>용접</th></tr>';
+      body = r => n(r.gp) + n(r.ga) + '<td class="n">' + pct(r.ga, r.gp) + '</td>' + n(r.yp) + n(r.ya) + '<td class="n">' + pct(r.ya, r.yp) + '</td>' + L(r.lg) + L(r.ly) + n(r.wip) + '<td class="n' + (r.erp ? ' k-warn' : '') + '">' + r.erp + '</td>';
+    } else {
+      head = '<tr><th rowspan="2">모델</th><th colspan="3">도장 (' + PJ.ymLabel(m) + ')</th><th rowspan="2">지연 (기준일)</th><th rowspan="2">도장 대기</th><th rowspan="2">진행 중</th><th colspan="2">정산 대조</th></tr>' +
+        '<tr><th>계획</th><th>실적</th><th>달성</th><th>' + (+m.slice(5)) + '월정산</th><th>실적−정산</th></tr>';
+      body = r => n(r.dp) + n(r.da) + '<td class="n">' + pct(r.da, r.dp) + '</td>' + L(r.ld) + n(r.wait) + n(r.wip) + n(r.st) + '<td class="n' + (r.da - r.st ? ' k-warn' : '') + '">' + ((r.da - r.st) > 0 ? '+' : '') + (r.da - r.st) + '</td>';
+    }
+    $('secSum').innerHTML = '<h2>모델별 요약 <small>백쉽 · 폐기 제외 · 지연은 홀딩 제외 · 실적은 엑셀에 적힌 날짜 기준</small></h2><div class="scroll"><table class="t"><thead>' + head + '</thead><tbody>' +
+      rows.map(r => '<tr><td><b>' + esc(r.n) + '</b></td>' + body(r) + '</tr>').join('') +
+      (rows.length > 1 ? '<tr class="sum"><td>합계</td>' + body(tot) + '</tr>' : '') + '</tbody></table></div>';
+  }
+
+  /* ---------- 2. 주차별 ---------- */
+  function drawWeeks() {
+    const k = VIEW === 'weld' ? 'yj' : 'dj', W = PJ.weeksOfMonth(ui.m), S = sheets();
+    const cnt = (s, w, kind) => s.units.filter(PJ.normal).filter(u => { const x = g(u, k, kind); return x && x.d && x.d >= w.from && x.d <= w.to; }).length;
+    const cell = (a, p) => '<td class="n"><span class="' + (a < p && p ? 'k-warn' : '') + '">' + a + '</span> / ' + p + '</td>';
+    $('secWeek').innerHTML = '<h2>주차별 ' + PJ.STAGE_NAME[k] + ' <small>실적 / 계획 (대) · 월요일 시작</small></h2><div class="scroll"><table class="t"><thead><tr><th>모델</th>' +
+      W.map(w => '<th>' + w.label + '</th>').join('') + '<th>월 합계</th></tr></thead><tbody>' +
+      S.map(s => { let A = 0, Pp = 0; return '<tr><td><b>' + esc(s.name) + '</b></td>' + W.map(w => { const a = cnt(s, w, 'a'), p = cnt(s, w, 'p'); A += a; Pp += p; return cell(a, p); }).join('') + cell(A, Pp) + '</tr>'; }).join('') +
+      '</tbody></table></div>';
+  }
+
+  /* ---------- 3. 대사 (가접·용접 = 단품입고 L-01 / 도장 = 정산 대조) ---------- */
+  function drawRec() {
+    const m = ui.m;
+    if (VIEW === 'weld') {
+      if (!purchase) { $('secRec').innerHTML = '<h2>단품입고 대사</h2><div class="note">구매 원장을 불러오지 못했습니다.</div>'; return; }
+      const R = (PJ.reconcile({ sheets: sheets() }, purchase, m) || []);
+      const pre = r => Object.entries(r.preDates).sort().map(([d, n]) => PJ.md(d) + ' ' + n + '대').join(', ');
+      $('secRec').innerHTML = '<h2>단품입고 대사 (구매 ↔ 공정) <small>' + PJ.ymLabel(m) + ' · 구매 = 절단품 입고 대수 · 공정 = 단품입고 실적 호기 (귀속월 = ERP 「N월등록 · N월선등록」, 없으면 실적일)</small></h2>' +
+        (m < PJ.OP_START ? '<div class="note">' + PJ.ymLabel(m) + '은 운영 시작(2026년 12월) 전이라 구매 쪽 입고 기록이 없습니다 (L-05).</div>' :
+        '<div class="scroll"><table class="t"><thead><tr><th>모델</th><th>업체</th><th>구매 입고</th><th>공정 단품입고</th><th>차이</th><th>선등록 (이 달 입고 · 전월 귀속)</th><th>판정</th></tr></thead><tbody>' +
+        (R.length ? R.map(r => '<tr><td><b>' + esc(r.sheet) + '</b></td><td>' + esc(r.name) + '</td><td class="n">' + r.buy + '</td><td class="n">' + r.proc + '</td><td class="n' + (r.gap ? ' k-late' : '') + '">' + (r.gap > 0 ? '+' : '') + r.gap +
+          '</td><td>' + (r.pre ? r.pre + '대 (' + pre(r) + ')' : '') + '</td><td class="c">' + (r.gap ? '<span class="sg bad">확인 필요</span>' : '<span class="sg ok">일치</span>') + '</td></tr>').join('')
+          : '<tr><td colspan="7" class="empty">구매 단가표와 연결된 모델이 없습니다.</td></tr>') + '</tbody></table></div>' +
+        '<div class="note">차이 + = 공정 단품입고가 구매 입고보다 많음 (구매 쪽 입고 누락 가능) · − = 구매 입고가 많음 (공정현황 실적 미기입 가능). 선등록분은 전월로 귀속되어 차이로 세지 않습니다 (L-04).</div>');
+    } else {
+      const S = sheets(), list = [];
+      S.forEach((s, si) => s.units.forEach((u, i) => { if (PJ.normal(u) && settleGap(u, m)) list.push({ s, u, id: P.sheets.indexOf(s) + ':' + i }); }));
+      $('secRec').innerHTML = '<h2>도장 정산 대조 <small>' + PJ.ymLabel(m) + ' 도장 실적 호기 vs 「' + (+m.slice(5)) + '월정산」 호기 — 다른 호기 ' + list.length + '대</small></h2>' +
+        (list.length ? '<div class="scroll" style="max-height:300px"><table class="t"><thead><tr><th>모델</th><th>호기</th><th>도장 실적</th><th>정산</th><th>구분</th><th>비고</th></tr></thead><tbody>' +
+          list.map(x => { const a = g(x.u, 'dj', 'a'), inM = a && a.d && PJ.ym(a.d) === m;
+            return '<tr><td>' + esc(x.s.name) + '</td><td><a class="ho" data-u="' + x.id + '">' + esc(PJ.unitLabel(x.u)) + '</a></td><td>' + d(a) + '</td><td>' + esc(x.u.settle ? x.u.settle.t : '') +
+              '</td><td>' + (inM ? '이 달 도장 · 정산월 다름/없음' : '이 달 정산 · 도장 실적 다른 달/없음') + '</td><td class="note">' + esc(x.u.note || '') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+          : '<div class="note">이 달 도장 실적과 정산 호기가 모두 일치합니다.</div>');
+    }
+  }
+
+  /* ---------- 4. 호기 목록 ---------- */
+  const CHIPS = VIEW === 'weld' ? [
+      ['month', '이 달 계획 · 실적', x => ['ga', 'yj'].some(k => PJ.planIn(x.u, k, ui.m) || PJ.actIn(x.u, k, ui.m))],
+      ['late', '지연', x => ['ga', 'yj'].some(k => PJ.isLate(PJ.stage(x.u, k, BASE)))],
+      ['wip', '진행 중', x => ['ga', 'yj'].some(k => ['wip', 'fix'].includes(PJ.stage(x.u, k, BASE).s))],
+      ['erp', 'ERP 미등록', x => yjErpMissing(x.u, ui.m)]]
+    : [
+      ['month', '이 달 계획 · 실적', x => PJ.planIn(x.u, 'dj', ui.m) || PJ.actIn(x.u, 'dj', ui.m)],
+      ['late', '지연', x => PJ.isLate(PJ.stage(x.u, 'dj', BASE))],
+      ['wait', '도장 대기', x => paintWaiting(x.u)],
+      ['wip', '진행 중', x => ['wip', 'fix'].includes(PJ.stage(x.u, 'dj', BASE).s)],
+      ['gap', '정산 차이', x => settleGap(x.u, ui.m)]];
+  const COLS = VIEW === 'weld'
+    ? [['모델', x => esc(x.s.name)], ['호기', x => '<a class="ho" data-u="' + x.id + '">' + esc(PJ.unitLabel(x.u)) + '</a>'], ['출하일', x => d(x.u.ship)],
+       ['단품입고', x => d(g(x.u, 'in', 'a'))], ['가접 계획', x => d(g(x.u, 'ga', 'p'))], ['가접 실적', x => d(g(x.u, 'ga', 'a'))],
+       ['용접 계획', x => d(g(x.u, 'yj', 'p'))], ['용접 실적', x => d(g(x.u, 'yj', 'a'))], ['ERP(용접)', x => esc(x.u.erpYj ? x.u.erpYj.t : '')],
+       ['상태', x => { const r = statusOf(x.u, ['ga', 'yj']); return r.k ? PJ.STAGE_NAME[r.k] + ' ' + sig(r.st) : sig(r.st); }], ['비고', x => esc(x.u.note || '')]]
+    : [['모델', x => esc(x.s.name)], ['호기', x => '<a class="ho" data-u="' + x.id + '">' + esc(PJ.unitLabel(x.u)) + '</a>'], ['출하일', x => d(x.u.ship)],
+       ['용접 실적', x => d(g(x.u, 'yj', 'a'))], ['도장 계획', x => d(g(x.u, 'dj', 'p'))], ['도장 실적', x => d(g(x.u, 'dj', 'a'))],
+       ['정산', x => esc(x.u.settle ? x.u.settle.t : '')], ['대기일', x => paintWaiting(x.u) ? waitDays(x.u) + '일' : ''],
+       ['상태', x => sig(PJ.stage(x.u, 'dj', BASE))], ['비고', x => esc(x.u.note || '')]];
+  const plain = h => String(h).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+  let shown = [];
+  function drawList() {
+    const all = units(), f = (CHIPS.find(c => c[0] === ui.chip) || CHIPS[0])[2];
+    /* 문제 있는 호기부터 — 지연 › 진행 중(문제 포함) › 예정 › 완료, 같은 순위는 엑셀 순서 */
+    const keys = VIEW === 'weld' ? ['ga', 'yj'] : ['dj'];
+    const rank = x => { const sts = keys.map(k => PJ.stage(x.u, k, BASE));
+      return sts.some(PJ.isLate) ? 0 : sts.some(s => s.s === 'fix') ? 1 : sts.some(s => ['wip', 'wait'].includes(s.s)) ? 2 : sts.every(s => ['done', 'na'].includes(s.s)) ? 4 : 3; };
+    shown = all.filter(f).map(x => Object.assign(x, { rk: rank(x) })).sort((a, b) => a.rk - b.rk || a.si - b.si || a.u.r - b.u.r);
+    $('secList').innerHTML = '<h2>호기 목록 <small>호기를 누르면 호기 카드</small><span class="r"><button class="btn" id="copy" type="button">목록 복사 (엑셀 붙여넣기용)</button></span></h2>' +
+      '<div class="chips">' + CHIPS.map(c => '<button type="button" data-chip="' + c[0] + '" aria-pressed="' + (ui.chip === c[0]) + '">' + c[1] + '<b>' + all.filter(c[2]).length + '</b></button>').join('') + '</div>' +
+      (shown.length ? '<div class="scroll"><table class="t"><thead><tr>' + COLS.map(c => '<th>' + c[0] + '</th>').join('') + '</tr></thead><tbody>' +
+        shown.slice(0, 600).map(x => '<tr>' + COLS.map(c => '<td' + (c[0] === '비고' ? ' class="note"' : '') + '>' + c[1](x) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +
+        (shown.length > 600 ? '<div class="note">앞 600대만 보입니다 (전체 ' + shown.length + '대 — 복사는 전체).</div>' : '')
+        : '<div class="empty">해당 호기가 없습니다.</div>');
+    $('copy').onclick = async () => {
+      const tsv = [COLS.map(c => c[0]).join('\t')].concat(shown.map(x => COLS.map(c => plain(c[1](x))).join('\t'))).join('\r\n');
+      try { await navigator.clipboard.writeText(tsv); $('copy').textContent = '복사됨 (' + shown.length + '행)'; } catch (e) { alert('복사하지 못했습니다: ' + e.message); }
+      setTimeout(() => { const b = $('copy'); if (b) b.textContent = '목록 복사 (엑셀 붙여넣기용)'; }, 2500);
+    };
+  }
+  page.addEventListener('click', e => {
+    const c = e.target.closest('[data-chip]'); if (c) { ui.chip = c.dataset.chip; drawList(); return; }
+    const h = e.target.closest('a.ho[data-u]'); if (h) openCard(h.dataset.u);
+  });
+
+  /* ---------- 호기 카드 (INT-700) ---------- */
+  function openCard(id) {
+    const [si, i] = id.split(':').map(Number), s = P.sheets[si], u = s.units[i];
+    const ks = PJ.ORDER.filter(k => k !== 'pk' || (s.recog && s.recog['포장']));
+    const parts = (u.inParts || []).filter(p => p.v);
+    $('dlg').innerHTML = '<button class="x" type="button" aria-label="닫기" id="dlgX">×</button>' +
+      '<h3>' + esc(s.name) + ' ' + esc(PJ.unitLabel(u)) + (u.item ? ' · ' + esc(u.item) : '') + '</h3>' +
+      '<div class="sub">품번 ' + esc(u.pn) + (u.kind ? ' · ' + esc(u.kind) : '') + (u.tc != null ? ' · TC 호기 ' + esc(u.tc) : '') + (u.order ? ' · 제조오더 ' + esc(u.order) : '') +
+      ' · 출하일 ' + (d(u.ship) || '—') + ' · 엑셀 ' + u.r + '행 · 공정현황 ' + PJ.md(BASE) + ' 판' + (u.back ? ' · <span class="sg hold">백쉽</span>' : '') + (u.scrap ? ' · <span class="sg bad">폐기</span>' : '') + '</div>' +
+      '<table class="t"><thead><tr><th>단계</th>' + ks.map(k => '<th>' + PJ.STAGE_NAME[k] + '</th>').join('') + '</tr></thead><tbody>' +
+      '<tr><td>계획</td>' + ks.map(k => '<td class="c">' + d(g(u, k, 'p')) + '</td>').join('') + '</tr>' +
+      '<tr><td>실적</td>' + ks.map(k => '<td class="c">' + d(g(u, k, 'a')) + '</td>').join('') + '</tr>' +
+      '<tr><td>신호</td>' + ks.map(k => '<td class="c">' + sig(PJ.stage(u, k, BASE)) + '</td>').join('') + '</tr>' +
+      '<tr><td>ERP · 정산</td>' + ks.map(k => '<td class="c">' + esc(k === 'in' ? (u.erpIn || {}).t || '' : k === 'yj' ? (u.erpYj || {}).t || '' : k === 'dj' ? (u.settle || {}).t || '' : '') + '</td>').join('') + '</tr>' +
+      '</tbody></table>' +
+      (parts.length ? '<div class="note" style="margin-top:8px">업체별 단품입고: ' + parts.map(p => esc(p.v) + ' ' + (p.a ? plainCell(p.a) : '미입고') + (p.erp && p.erp.t ? ' (' + esc(p.erp.t) + ')' : '')).join(' · ') + '</div>' : '') +
+      (u.st.br ? '<div class="note">베어링단품: 계획 ' + plainCell(u.st.br.p) + ' · 실적 ' + plainCell(u.st.br.a) + '</div>' : '') +
+      (u.note ? '<pre>' + esc(u.note) + '</pre>' : '') +
+      '<div class="note">변경 이력(올린 파일별)과 연결된 절단품 발주서 라인은 다음 단계에서 붙습니다.</div>';
+    $('dlgBg').hidden = false; $('dlgX').focus();
+  }
+  const plainCell = x => !x ? '—' : x.d ? PJ.md(x.d) : esc(x.t || '');
+  const closeCard = () => { $('dlgBg').hidden = true; };
+  $('dlgBg').addEventListener('click', e => { if (e.target === $('dlgBg') || e.target.id === 'dlgX') closeCard(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+
+  function draw() { drawSummary(); drawWeeks(); drawRec(); drawList(); }
+  draw();
+})();
+</script>
+</body>
+</html>

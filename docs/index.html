@@ -66,7 +66,7 @@
 <section id="app" hidden>
   <header class="hd">
     <b>TC TECH 고소차 프레임 통합 관리</b>
-    <div class="right"><span id="who"></span><button id="logout" type="button">로그아웃</button></div>
+    <div class="right"><span id="last"></span><span id="who"></span><button id="logout" type="button">로그아웃</button></div>
   </header>
   <div class="body" id="body"></div>
   <nav class="sheetbar" id="sheets" role="tablist" aria-label="시트"></nav>
@@ -82,13 +82,13 @@
   const SHEETS = [
     { id: 'dash',   name: '대시보드',   color: '#3b4149', stage: 5 },
     { id: 'buy',    name: '구매',       color: '#1f5fa9', page: 'purchase.html' },
-    { id: 'weld',   name: '가접·용접',  color: '#1f7a44', stage: 2 },
-    { id: 'paint',  name: '도장',       color: '#c2410c', stage: 2 },
+    { id: 'weld',   name: '가접·용접',  color: '#1f7a44', page: 'process.html?v=weld' },
+    { id: 'paint',  name: '도장',       color: '#c2410c', page: 'process.html?v=paint' },
     { id: 'pack',   name: '포장(보류)', color: '#c4b5fd', stage: 3, note: '공정현황 엑셀에 포장 칸이 생기면 열립니다.' },
     { id: 'ship',   name: '출하',       color: '#be123c', stage: 3 },
     { id: 'close',  name: '업체 마감',  color: '#7c3aed', stage: 4 },
     { sep: true },
-    { id: 'upload', name: '자료 올리기', color: '#64748b', stage: 2 },
+    { id: 'upload', name: '자료 올리기', color: '#64748b', page: 'upload.html' },
     { id: 'set',    name: '설정',       color: '#64748b', stage: 6 }
   ];
   const $ = id => document.getElementById(id);
@@ -149,7 +149,7 @@
       show('login'); $('lgErr').textContent = '관리자 권한이 없는 계정입니다. 관리자에게 권한을 요청하세요.'; return;
     }
     $('who').textContent = (me.profile.name || toId(me.user.email)) + ' (관리자)';
-    show('app'); buildSheets(); openSheet(localStorage.getItem('tca-sheet') || 'buy');
+    show('app'); buildSheets(); openSheet(localStorage.getItem('tca-sheet') || 'buy'); lastUpload();
   }
 
   $('lgForm').addEventListener('submit', async e => {
@@ -167,6 +167,25 @@
     await sb.auth.signOut();
     Object.keys(frames).forEach(k => { frames[k].remove(); delete frames[k]; });
     show('login');
+  });
+
+  /* 마지막 반영 (INT-000) — 공정현황을 근무일 2일 이상 안 올리면 빨간색 */
+  async function lastUpload() {
+    try {
+      const { data } = await sb.from('pj_uploads').select('base_date,uploaded_at').order('id', { ascending: false }).limit(1);
+      const r = data && data[0], el = $('last');
+      if (!r) { el.textContent = '공정현황 아직 없음 · '; return; }
+      const at = new Date(r.uploaded_at), today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+      let n = 0, dd = r.base_date; while (dd < today) { dd = new Date(Date.parse(dd) + 864e5).toISOString().slice(0, 10); const w = new Date(dd).getUTCDay(); if (w && w !== 6) n++; }
+      el.innerHTML = '공정현황 ' + (+r.base_date.slice(5, 7)) + '/' + (+r.base_date.slice(8)) + ' 판 · 올림 ' + at.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) +
+        (n >= 2 ? ' <b style="color:#FF8A8A">(근무일 ' + n + '일째 없음)</b>' : '') + ' · ';
+    } catch (e) {}
+  }
+  /* 자료 올리기에서 반영하면 공정 탭을 새로 읽는다 */
+  window.addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data || e.data.tca !== 'pj-uploaded') return;
+    ['weld', 'paint'].forEach(k => { if (frames[k]) frames[k].contentWindow.location.reload(); });
+    lastUpload();
   });
 
   window.addEventListener('beforeunload', e => { if (dirtyFrames()) { e.preventDefault(); e.returnValue = ''; } });
