@@ -85,7 +85,7 @@
     { id: 'weld',   name: '가접·용접',  color: '#1f7a44', page: 'process.html?v=weld' },
     { id: 'paint',  name: '도장',       color: '#c2410c', page: 'process.html?v=paint' },
     { id: 'pack',   name: '포장(보류)', color: '#c4b5fd', stage: 3, note: '공정현황 엑셀에 포장 칸이 생기면 열립니다.' },
-    { id: 'ship',   name: '출하',       color: '#be123c', stage: 3 },
+    { id: 'ship',   name: '출하',       color: '#be123c', page: 'process.html?v=ship' },
     { id: 'close',  name: '업체 마감',  color: '#7c3aed', stage: 4 },
     { sep: true },
     { id: 'upload', name: '자료 올리기', color: '#64748b', page: 'upload.html' },
@@ -184,7 +184,7 @@
   /* 자료 올리기에서 반영하면 공정 탭을 새로 읽는다 */
   window.addEventListener('message', e => {
     if (e.origin !== location.origin || !e.data || e.data.tca !== 'pj-uploaded') return;
-    ['weld', 'paint'].forEach(k => { if (frames[k]) frames[k].contentWindow.location.reload(); });
+    ['weld', 'paint', 'ship'].forEach(k => { if (frames[k]) frames[k].contentWindow.location.reload(); });
     lastUpload();
   });
 

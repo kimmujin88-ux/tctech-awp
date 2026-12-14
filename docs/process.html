@@ -19,7 +19,7 @@
   'use strict';
   const $ = id => document.getElementById(id), sb = TCA.sb;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const VIEW = new URLSearchParams(location.search).get('v') === 'paint' ? 'paint' : 'weld';
+  const VQ = new URLSearchParams(location.search).get('v'), VIEW = VQ === 'paint' || VQ === 'ship' ? VQ : 'weld';
   const page = $('page');
 
   const me = await TCA.currentAdmin();
@@ -36,7 +36,7 @@
   const ui = { m: PJ.ym(BASE), sheet: '', chip: 'month' };
 
   /* ---------- 도우미 ---------- */
-  const units = () => P.sheets.flatMap((s, si) => (!ui.sheet || ui.sheet === s.name) ? s.units.map((u, ui2) => ({ s, si, u, id: si + ':' + ui2 })).filter(x => PJ.normal(x.u)) : []);
+  const units = withAbnormal => P.sheets.flatMap((s, si) => (!ui.sheet || ui.sheet === s.name) ? s.units.map((u, ui2) => ({ s, si, u, id: si + ':' + ui2 })).filter(x => withAbnormal || PJ.normal(x.u)) : []);
   const sheets = () => P.sheets.filter(s => !ui.sheet || ui.sheet === s.name);
   const d = x => x && x.d ? PJ.md(x.d) : (x && x.t ? '<span class="sg ' + (x.c === 'hold' ? 'hold' : x.c === 'scrap' ? 'bad' : x.c === 'na' ? 'na' : 'wip') + '">' + esc(x.t) + '</span>' : '');
   const g = (u, k, w) => u.st[k] && u.st[k][w];
@@ -71,16 +71,43 @@
   const paintWaiting = u => { const a = g(u, 'yj', 'a'); if (!a || !a.d || u.hold) return false; return ['plan', 'late', 'wait', 'none'].includes(PJ.stage(u, 'dj', BASE).s); };
   const settleGap = (u, m) => { const a = g(u, 'dj', 'a'), da = !!(a && a.d && PJ.ym(a.d) === m), sm = !!(u.settle && u.settle.kind === '정산' && u.settle.m === m); return da !== sm; };
 
+  /* 출하 — 출하일 = 출하(계획) (없으면 왼쪽 출하일 칸) */
+  const shipD = u => { const p = g(u, 'sh', 'p'); return p && p.d ? p.d : (u.ship && u.ship.d) || null; };
+  const shipped = u => { const a = g(u, 'sh', 'a'); return !!(a && a.d); };
+  const packed = u => { const a = g(u, 'sh', 'a'); return !!(a && a.c === 'packed'); };
+  const shipLate = u => !shipped(u) && !u.hold && !!shipD(u) && shipD(u) < BASE;
+  const SOON = PJ.addDays(BASE, 14);
+  const soon = u => !shipped(u) && !u.hold && !!shipD(u) && shipD(u) <= SOON;     // 지난 것 포함
+  const dday = u => { if (shipped(u)) return ''; const sd = shipD(u); if (!sd) return '';
+    if (sd < BASE) return '<span class="sg late">' + PJ.days(sd, BASE) + '일 지남</span>';
+    if (sd === BASE) return '<span class="sg wip">오늘</span>';
+    return '근무일 ' + PJ.workdays(BASE, sd, H) + '일'; };
+  /* 준비 상태 — 출하일까지 도장 · 포장이 끝날지 */
+  function ready(u) {
+    if (shipped(u)) return { s: 'done', rk: 9, h: '<span class="sg done">출하 ' + PJ.md(g(u, 'sh', 'a').d) + '</span>' };
+    if (u.hold) return { s: 'hold', rk: 6, h: '<span class="sg hold">홀딩</span>' };
+    if (packed(u)) return { s: 'ok', rk: 5, h: '<span class="sg ok">패킹완료</span>' };
+    const L = PJ.locOf(u), sd = shipD(u);
+    if (L && L.k === 'sh') return { s: 'pack', rk: 3, h: '<span class="sg wip">' + esc(L.t) + '</span>' };
+    const dj = PJ.stage(u, 'dj', BASE);
+    if (dj.s === 'done' || dj.s === 'na') return { s: 'pack', rk: 3, h: '<span class="sg wip">도장 완료 · 포장 전</span>' };
+    const djp = g(u, 'dj', 'p'), pd = djp && djp.d;
+    const risk = dj.s === 'fix' || PJ.isLate(dj) || !pd || (sd && pd >= sd);
+    const cur = PJ.current(u), where = L ? L.t : cur ? PJ.STAGE_NAME[cur] + ' 완료' : '미착수';
+    return { s: risk ? 'risk' : 'plan', rk: risk ? 1 : 4,
+      h: '<span class="sg ' + (risk ? 'bad' : 'plan') + '">' + (risk ? '위험 · ' : '') + esc(where) + (pd ? ' · 도장 예정 ' + PJ.md(pd) : ' · 도장 계획 없음') + '</span>' };
+  }
+
   /* ---------- 틀 ---------- */
   const staleDays = PJ.workdays(BASE, new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), H);
   page.innerHTML =
-    '<div class="bar"><h1>' + (VIEW === 'weld' ? '가접 · 용접' : '도장') + '</h1>' +
+    '<div class="bar"><h1>' + ({ weld: '가접 · 용접', paint: '도장', ship: '출하' })[VIEW] + '</h1>' +
     '<select id="selM" aria-label="기준월">' + monthOpts().map(m => '<option value="' + m + '">' + PJ.ymLabel(m) + '</option>').join('') + '</select>' +
     '<select id="selS" aria-label="모델"><option value="">전체 모델</option>' + P.sheets.map(s => '<option>' + esc(s.name) + '</option>').join('') + '</select>' +
     '<span class="meta">공정현황 <b>' + PJ.md(BASE) + '</b> 판 · ' + esc(up.file_name) + ' · 올림 ' + new Date(up.uploaded_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) +
     (staleDays >= 2 ? ' · <span class="k-late">근무일 ' + staleDays + '일째 새 파일 없음</span>' : '') + '</span>' +
     '<span class="sp"></span><button class="btn" id="reload" type="button">새로고침</button></div>' +
-    '<div id="secSum" class="card"></div><div id="secWeek" class="card"></div><div id="secRec" class="card"></div><div id="secList" class="card"></div>';
+    '<div id="secSum" class="card"></div><div id="secWeek" class="card"></div><div id="secRec" class="card"></div>' + (VIEW === 'ship' ? '<div id="secMon" class="card"></div>' : '') + '<div id="secList" class="card"></div>';
   $('selM').value = ui.m;
   $('selM').onchange = e => { ui.m = e.target.value; draw(); };
   $('selS').onchange = e => { ui.sheet = e.target.value; draw(); };
@@ -90,6 +117,11 @@
   function drawSummary() {
     const m = ui.m, rows = sheets().map(s => {
       const U = s.units.filter(PJ.normal), c = f => U.filter(f).length;
+      if (VIEW === 'ship') return { n: s.name,
+        sp: c(u => PJ.planIn(u, 'sh', m)), sa: c(u => PJ.actIn(u, 'sh', m)),
+        rest: c(u => PJ.planIn(u, 'sh', m) && !shipped(u) && shipD(u) >= BASE),
+        late: c(shipLate), lateP: c(u => shipLate(u) && packed(u)),
+        pk: c(u => packed(u) && !shipped(u)), risk: c(u => soon(u) && ready(u).s === 'risk'), hold: c(u => u.hold && !shipped(u)) };
       if (VIEW === 'weld') return { n: s.name,
         gp: c(u => PJ.planIn(u, 'ga', m)), ga: c(u => PJ.actIn(u, 'ga', m)), yp: c(u => PJ.planIn(u, 'yj', m)), ya: c(u => PJ.actIn(u, 'yj', m)),
         lg: c(u => PJ.isLate(PJ.stage(u, 'ga', BASE))), ly: c(u => PJ.isLate(PJ.stage(u, 'yj', BASE))),
@@ -102,7 +134,11 @@
     const tot = {}; rows.forEach(r => Object.keys(r).forEach(k => { if (k !== 'n') tot[k] = (tot[k] || 0) + r[k]; }));
     const n = v => '<td class="n">' + (v || 0) + '</td>', L = v => '<td class="n' + (v ? ' k-late' : '') + '">' + (v || 0) + '</td>';
     let head, body;
-    if (VIEW === 'weld') {
+    if (VIEW === 'ship') {
+      head = '<tr><th rowspan="2">모델</th><th colspan="4">출하 (' + PJ.ymLabel(m) + ')</th><th colspan="2">출하일 지남 (기준일)</th><th rowspan="2">패킹완료<br>출하 대기</th><th rowspan="2">2주 내 출하<br>준비 위험</th><th rowspan="2">홀딩</th></tr>' +
+        '<tr><th>계획</th><th>실적</th><th>달성</th><th>남은 계획</th><th>전체</th><th>그중 패킹완료</th></tr>';
+      body = r => n(r.sp) + n(r.sa) + '<td class="n">' + pct(r.sa, r.sp) + '</td>' + n(r.rest) + L(r.late) + n(r.lateP) + n(r.pk) + L(r.risk) + n(r.hold);
+    } else if (VIEW === 'weld') {
       head = '<tr><th rowspan="2">모델</th><th colspan="3">가접 (' + PJ.ymLabel(m) + ')</th><th colspan="3">용접 (' + PJ.ymLabel(m) + ')</th><th colspan="2">지연 (기준일)</th><th rowspan="2">진행 중</th><th rowspan="2">ERP 미등록</th></tr>' +
         '<tr><th>계획</th><th>실적</th><th>달성</th><th>계획</th><th>실적</th><th>달성</th><th>가접</th><th>용접</th></tr>';
       body = r => n(r.gp) + n(r.ga) + '<td class="n">' + pct(r.ga, r.gp) + '</td>' + n(r.yp) + n(r.ya) + '<td class="n">' + pct(r.ya, r.yp) + '</td>' + L(r.lg) + L(r.ly) + n(r.wip) + '<td class="n' + (r.erp ? ' k-warn' : '') + '">' + r.erp + '</td>';
@@ -118,6 +154,7 @@
 
   /* ---------- 2. 주차별 ---------- */
   function drawWeeks() {
+    if (VIEW === 'ship') return drawCal();
     const k = VIEW === 'weld' ? 'yj' : 'dj', W = PJ.weeksOfMonth(ui.m), S = sheets();
     const cnt = (s, w, kind) => s.units.filter(PJ.normal).filter(u => { const x = g(u, k, kind); return x && x.d && x.d >= w.from && x.d <= w.to; }).length;
     const cell = (a, p) => '<td class="n"><span class="' + (a < p && p ? 'k-warn' : '') + '">' + a + '</span> / ' + p + '</td>';
@@ -127,8 +164,56 @@
       '</tbody></table></div>';
   }
 
+  /* ---------- 2'. 출하 달력 (주 단위) ---------- */
+  const monOf = dd => PJ.addDays(dd, -((new Date(Date.parse(dd + 'T00:00:00Z')).getUTCDay() + 6) % 7));
+  ui.wk = monOf(BASE);
+  function drawCal() {
+    const D = [0, 1, 2, 3, 4, 5, 6].map(i => PJ.addDays(ui.wk, i)), S = sheets(), HS = new Set(H), DOW = '월화수목금토일';
+    const cnt = (s, dd) => { let a = 0, p = 0; s.units.filter(PJ.normal).forEach(u => { if (shipD(u) === dd) p++; const x = g(u, 'sh', 'a'); if (x && x.d === dd) a++; }); return { a, p }; };
+    const off = dd => { const w = (new Date(Date.parse(dd + 'T00:00:00Z')).getUTCDay()); return !w || w === 6 || HS.has(dd); };
+    const cell = (c, dd) => { if (!c.a && !c.p) return '<td class="c" style="color:#C0C8D0">·</td>';
+      const past = dd < BASE, short = past && c.a < c.p;
+      return '<td class="n">' + (dd <= BASE ? '<b class="' + (short ? 'k-late' : 'k-ok') + '">' + c.a + '</b> / ' : '') + c.p + '</td>'; };
+    const tot = D.map(() => ({ a: 0, p: 0 }));
+    const rows = S.map(s => { const cs = D.map((dd, i) => { const c = cnt(s, dd); tot[i].a += c.a; tot[i].p += c.p; return c; });
+      return cs.some(c => c.a || c.p) ? '<tr><td><b>' + esc(s.name) + '</b></td>' + cs.map((c, i) => cell(c, D[i])).join('') + '</tr>' : ''; }).join('');
+    $('secWeek').innerHTML = '<h2>출하 달력 <small>' + PJ.md(D[0]) + ' ~ ' + PJ.md(D[6]) + ' · 지난 날 = <b>실적</b> / 계획 · 앞으로 = 계획 대수 · 백쉽 · 폐기 제외</small>' +
+      '<span class="r"><button class="btn" type="button" data-wk="-7">◀ 이전 주</button> <button class="btn" type="button" data-wk="0">이번 주</button> <button class="btn" type="button" data-wk="7">다음 주 ▶</button></span></h2>' +
+      '<div class="scroll"><table class="t"><thead><tr><th>모델</th>' + D.map((dd, i) => '<th style="' + (off(dd) ? 'color:#9AA5B1;' : '') + (dd === BASE ? 'background:#DCE8F3' : '') + '">' + PJ.md(dd) + ' (' + DOW[i] + ')' + (HS.has(dd) ? ' 휴일' : '') + '</th>').join('') + '</tr></thead><tbody>' +
+      (rows || '<tr><td colspan="8" class="empty">이 주에는 출하 계획 · 실적이 없습니다.</td></tr>') +
+      (rows && S.length > 1 ? '<tr class="sum"><td>합계</td>' + tot.map((c, i) => cell(c, D[i])).join('') + '</tr>' : '') + '</tbody></table></div>';
+  }
+
+  /* ---------- 3'. 준비 상태 (2주 내 출하 예정 호기) ---------- */
+  function drawReady() {
+    const A = units().filter(x => soon(x.u)).map(x => Object.assign(x, { rd: ready(x.u) })), L = A.filter(x => x.rd.s !== 'ok')
+      .sort((a, b) => (shipLate(a.u) ? 0 : 1) - (shipLate(b.u) ? 0 : 1) || shipD(a.u).localeCompare(shipD(b.u)) || a.rd.rk - b.rd.rk || a.si - b.si || a.u.r - b.u.r);
+    const c = s => A.filter(x => x.rd.s === s).length;
+    $('secRec').innerHTML = '<h2>출하 준비 상태 <small>출하일이 ' + PJ.md(SOON) + '까지인데 아직 출하 안 된 호기 ' + A.length + '대 (출하일 지난 것 포함, 홀딩 제외) — ' +
+      '<span class="k-late">위험 ' + c('risk') + '</span> · 포장 전 ' + c('pack') + ' · 도장 예정 ' + c('plan') + ' · <span class="k-ok">패킹완료 ' + c('ok') + '</span> · 아래 표는 패킹완료를 뺀 ' + L.length + '대</small></h2>' +
+      (L.length ? '<div class="scroll" style="max-height:380px"><table class="t"><thead><tr><th>출하일</th><th>남은 날</th><th>모델</th><th>호기</th><th>용접 실적</th><th>도장 실적</th><th>준비 상태</th><th>비고</th></tr></thead><tbody>' +
+        L.slice(0, 400).map(x => '<tr><td class="c">' + PJ.md(shipD(x.u)) + '</td><td class="c">' + dday(x.u) + '</td><td>' + esc(x.s.name) + '</td><td><a class="ho" data-u="' + x.id + '">' + esc(PJ.unitLabel(x.u)) + '</a></td><td class="c">' + d(g(x.u, 'yj', 'a')) +
+          '</td><td class="c">' + d(g(x.u, 'dj', 'a')) + '</td><td>' + x.rd.h + '</td><td class="note">' + esc(x.u.note || '') + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">2주 안에 출하할 호기는 모두 패킹완료입니다.</div>') +
+      '<div class="note">위험 = 도장이 안 끝났고, 도장 계획일이 출하일 이후이거나 없음 · 도장 지연 · 불량 수정 중. 포장 전 = 도장 완료(또는 「패킹대기」) · 출하(실적) 칸에 「패킹완료」 없음.</div>';
+  }
+
+  /* ---------- 5. 월 출하 대수 (포장 · 출하 협력사 월 마감 근거 = 출하 실적월) ---------- */
+  function drawMonths() {
+    const M = []; for (let i = -5; i <= 0; i++) M.push(PJ.addMonths(ui.m, i));
+    const S = sheets(), tot = M.map(() => 0), backT = M.map(() => 0);
+    const rows = S.map(s => { const r = M.map((m, i) => { const n = s.units.filter(u => PJ.normal(u) && PJ.actIn(u, 'sh', m)).length; tot[i] += n; return n; });
+      s.units.filter(u => u.back).forEach(u => { const i = M.indexOf(PJ.ym((g(u, 'sh', 'a') || {}).d)); if (i >= 0) backT[i]++; });
+      return '<tr><td><b>' + esc(s.name) + '</b></td>' + r.map(n => '<td class="n">' + n + '</td>').join('') + '</tr>'; }).join('');
+    $('secMon').innerHTML = '<h2>월 출하 대수 <small>출하(실적) 날짜의 달 기준 · 포장 · 출하 협력사 월 마감과 맞춰 볼 대수 · ' + PJ.ymLabel(ui.m) + '은 ' + PJ.md(BASE) + '까지</small></h2>' +
+      '<div class="scroll"><table class="t"><thead><tr><th>모델</th>' + M.map(m => '<th>' + PJ.ymLabel(m) + '</th>').join('') + '</tr></thead><tbody>' + rows +
+      (S.length > 1 ? '<tr class="sum"><td>합계</td>' + tot.map(n => '<td class="n">' + n + '</td>').join('') + '</tr>' : '') +
+      '<tr><td style="color:var(--steel)">백쉽품 재출하 (별도)</td>' + backT.map(n => '<td class="n" style="color:var(--steel)">' + n + '</td>').join('') + '</tr></tbody></table></div>' +
+      '<div class="note">백쉽품(재작업 반입 후 다시 출하)은 합계에 넣지 않고 따로 보여 줍니다. 「패킹완료」만 적힌 호기는 아직 출하 전이라 세지 않습니다.</div>';
+  }
+
   /* ---------- 3. 대사 (가접·용접 = 단품입고 L-01 / 도장 = 정산 대조) ---------- */
   function drawRec() {
+    if (VIEW === 'ship') return drawReady();
     const m = ui.m;
     if (VIEW === 'weld') {
       if (!purchase) { $('secRec').innerHTML = '<h2>단품입고 대사</h2><div class="note">구매 원장을 불러오지 못했습니다.</div>'; return; }
@@ -154,7 +239,16 @@
   }
 
   /* ---------- 4. 호기 목록 ---------- */
-  const CHIPS = VIEW === 'weld' ? [
+  const N = x => PJ.normal(x.u);
+  const CHIPS = VIEW === 'ship' ? [
+      ['month', '이 달 계획 · 실적', x => N(x) && (PJ.planIn(x.u, 'sh', ui.m) || PJ.actIn(x.u, 'sh', ui.m))],
+      ['late', '출하일 지남', x => N(x) && shipLate(x.u)],
+      ['risk', '준비 위험 (2주 내)', x => N(x) && soon(x.u) && ready(x.u).s === 'risk'],
+      ['soon', '2주 내 출하', x => N(x) && soon(x.u)],
+      ['packed', '패킹완료 · 출하 대기', x => N(x) && packed(x.u) && !shipped(x.u)],
+      ['hold', '홀딩', x => N(x) && x.u.hold && !shipped(x.u)],
+      ['back', '백쉽품', x => x.u.back]]
+    : VIEW === 'weld' ? [
       ['month', '이 달 계획 · 실적', x => ['ga', 'yj'].some(k => PJ.planIn(x.u, k, ui.m) || PJ.actIn(x.u, k, ui.m))],
       ['late', '지연', x => ['ga', 'yj'].some(k => PJ.isLate(PJ.stage(x.u, k, BASE)))],
       ['wip', '진행 중', x => ['ga', 'yj'].some(k => ['wip', 'fix'].includes(PJ.stage(x.u, k, BASE).s))],
@@ -165,7 +259,11 @@
       ['wait', '도장 대기', x => paintWaiting(x.u)],
       ['wip', '진행 중', x => ['wip', 'fix'].includes(PJ.stage(x.u, 'dj', BASE).s)],
       ['gap', '정산 차이', x => settleGap(x.u, ui.m)]];
-  const COLS = VIEW === 'weld'
+  const COLS = VIEW === 'ship'
+    ? [['모델', x => esc(x.s.name)], ['호기', x => '<a class="ho" data-u="' + x.id + '">' + esc(PJ.unitLabel(x.u)) + '</a>'], ['품번', x => esc(x.u.pn || '')],
+       ['출하일', x => shipD(x.u) ? PJ.md(shipD(x.u)) : d(g(x.u, 'sh', 'p'))], ['남은 날', x => dday(x.u)], ['도장 실적', x => d(g(x.u, 'dj', 'a'))],
+       ['출하 실적', x => d(g(x.u, 'sh', 'a'))], ['준비 상태', x => x.u.back ? '<span class="sg hold">백쉽품</span>' : ready(x.u).h], ['비고', x => esc(x.u.note || '')]]
+    : VIEW === 'weld'
     ? [['모델', x => esc(x.s.name)], ['호기', x => '<a class="ho" data-u="' + x.id + '">' + esc(PJ.unitLabel(x.u)) + '</a>'], ['출하일', x => d(x.u.ship)],
        ['단품입고', x => d(g(x.u, 'in', 'a'))], ['가접 계획', x => d(g(x.u, 'ga', 'p'))], ['가접 실적', x => d(g(x.u, 'ga', 'a'))],
        ['용접 계획', x => d(g(x.u, 'yj', 'p'))], ['용접 실적', x => d(g(x.u, 'yj', 'a'))], ['ERP(용접)', x => esc(x.u.erpYj ? x.u.erpYj.t : '')],
@@ -177,12 +275,12 @@
   const plain = h => String(h).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
   let shown = [];
   function drawList() {
-    const all = units(), f = (CHIPS.find(c => c[0] === ui.chip) || CHIPS[0])[2];
+    const all = units(VIEW === 'ship'), f = (CHIPS.find(c => c[0] === ui.chip) || CHIPS[0])[2];
     /* 문제 있는 호기부터 — 지연 › 진행 중(문제 포함) › 예정 › 완료, 같은 순위는 엑셀 순서 */
     const keys = VIEW === 'weld' ? ['ga', 'yj'] : ['dj'];
-    const rank = x => { const sts = keys.map(k => PJ.stage(x.u, k, BASE));
+    const rank = VIEW === 'ship' ? (x => x.u.back ? 8 : shipLate(x.u) ? 0 : ready(x.u).rk) : x => { const sts = keys.map(k => PJ.stage(x.u, k, BASE));
       return sts.some(PJ.isLate) ? 0 : sts.some(s => s.s === 'fix') ? 1 : sts.some(s => ['wip', 'wait'].includes(s.s)) ? 2 : sts.every(s => ['done', 'na'].includes(s.s)) ? 4 : 3; };
-    shown = all.filter(f).map(x => Object.assign(x, { rk: rank(x) })).sort((a, b) => a.rk - b.rk || a.si - b.si || a.u.r - b.u.r);
+    shown = all.filter(f).map(x => Object.assign(x, { rk: rank(x) })).sort((a, b) => a.rk - b.rk || (VIEW === 'ship' ? String(shipD(a.u) || '9').localeCompare(String(shipD(b.u) || '9')) : 0) || a.si - b.si || a.u.r - b.u.r);
     $('secList').innerHTML = '<h2>호기 목록 <small>호기를 누르면 호기 카드</small><span class="r"><button class="btn" id="copy" type="button">목록 복사 (엑셀 붙여넣기용)</button></span></h2>' +
       '<div class="chips">' + CHIPS.map(c => '<button type="button" data-chip="' + c[0] + '" aria-pressed="' + (ui.chip === c[0]) + '">' + c[1] + '<b>' + all.filter(c[2]).length + '</b></button>').join('') + '</div>' +
       (shown.length ? '<div class="scroll"><table class="t"><thead><tr>' + COLS.map(c => '<th>' + c[0] + '</th>').join('') + '</tr></thead><tbody>' +
@@ -197,6 +295,7 @@
   }
   page.addEventListener('click', e => {
     const c = e.target.closest('[data-chip]'); if (c) { ui.chip = c.dataset.chip; drawList(); return; }
+    const w = e.target.closest('[data-wk]'); if (w) { ui.wk = +w.dataset.wk ? PJ.addDays(ui.wk, +w.dataset.wk) : monOf(BASE); drawCal(); return; }
     const h = e.target.closest('a.ho[data-u]'); if (h) openCard(h.dataset.u);
   });
 
@@ -226,7 +325,7 @@
   $('dlgBg').addEventListener('click', e => { if (e.target === $('dlgBg') || e.target.id === 'dlgX') closeCard(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
 
-  function draw() { drawSummary(); drawWeeks(); drawRec(); drawList(); }
+  function draw() { drawSummary(); drawWeeks(); drawRec(); if (VIEW === 'ship') drawMonths(); drawList(); }
   draw();
 })();
 </script>
