@@ -25,27 +25,33 @@
   .lg button:disabled{opacity:.6;cursor:default}
   .lg .err{min-height:18px;margin-top:12px;color:#FF8A8A;font-size:12.5px}
 
-  /* 프레임 */
-  #app{height:100%;display:grid;grid-template-rows:40px 1fr 34px}
-  .hd{background:var(--ink);color:#fff;display:flex;align-items:center;gap:12px;padding:0 14px}
-  .hd b{font-size:14px;font-weight:600}
-  .hd .right{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:#C0CCD8}
-  .hd button{height:26px;padding:0 10px;border-radius:4px;border:1px solid #3B5068;background:transparent;color:#DCE6F0;font:inherit;font-size:12px;cursor:pointer}
-  .hd button:hover{background:#17293D}
-  .body{position:relative;min-height:0;background:#fff}
+  /* 프레임 — 위쪽 큰 메뉴 + 하위 메뉴 (한눈에 보는 통합 관리) */
+  #app{height:100%;display:grid;grid-template-rows:auto 1fr}
+  .top{background:#fff;border-bottom:1px solid var(--rule);padding:10px 20px 0}
+  .top .row1{display:flex;align-items:flex-end;gap:14px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+  .top .eyebrow{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.2px}
+  .top h1{font-size:19px;font-weight:700;letter-spacing:-.3px}
+  .top .meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .top .meta b{color:var(--ink);font-weight:600}
+  .top .right{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+  .top .right b{color:var(--ink)}
+  .top button.lo{height:28px;padding:0 12px;border-radius:5px;border:1px solid var(--rule);background:#fff;font:inherit;font-size:12px;cursor:pointer}
+  .top button.lo:hover{background:#F1F4F7}
+  .tabs{display:flex;gap:2px;overflow-x:auto}
+  .tabs button{border:0;background:none;font:inherit;cursor:pointer;white-space:nowrap;color:#5B6875}
+  .tabs.main button{font-size:14px;padding:11px 16px 10px;border-bottom:2px solid transparent;position:relative}
+  .tabs.main button+button::before{content:"";position:absolute;left:-1px;top:14px;bottom:14px;width:1px;background:var(--rule)}
+  .tabs.main button[aria-selected="true"]{color:var(--ink);font-weight:700;border-bottom-color:var(--accent)}
+  .tabs.main button.later{color:#A3ADB8}
+  .tabs.sub{padding:7px 0 8px;border-top:1px solid #EEF1F4;gap:4px}
+  .tabs.sub button{font-size:12.5px;padding:4px 11px;border-radius:5px}
+  .tabs.sub button[aria-selected="true"]{background:#E9EEF3;color:var(--ink);font-weight:600}
+  .tabs.sub button.later{color:#A3ADB8}
+  .tabs button:hover{color:var(--ink)}
+  .body{position:relative;min-height:0;background:var(--paper)}
   .body iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .ph{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted);gap:6px}
   .ph b{font-size:16px;color:var(--ink)}
-
-  /* 하단 시트 탭 (엑셀 방식) */
-  .sheetbar{display:flex;align-items:stretch;gap:2px;background:#E4E8EC;border-top:1px solid var(--rule);padding:0 8px;overflow-x:auto}
-  .sheetbar button{display:flex;align-items:center;gap:6px;border:0;border-bottom:3px solid transparent;background:transparent;
-    padding:0 14px;font:inherit;font-size:12.5px;color:#3A4654;cursor:pointer;white-space:nowrap}
-  .sheetbar button i{width:9px;height:9px;border-radius:2px;display:inline-block}
-  .sheetbar button:hover{background:#EEF1F4}
-  .sheetbar button[aria-selected="true"]{background:#fff;color:var(--ink);font-weight:600;border-bottom-color:var(--tab)}
-  .sheetbar button.later{color:#8B96A3}
-  .sheetbar .sep{width:1px;background:#C3CBD3;margin:7px 6px}
 </style>
 </head>
 <body>
@@ -64,12 +70,19 @@
 </section>
 
 <section id="app" hidden>
-  <header class="hd">
-    <b>TC TECH 고소차 프레임 통합 관리</b>
-    <div class="right"><span id="last"></span><span id="who"></span><button id="logout" type="button">로그아웃</button></div>
+  <header class="top">
+    <div class="row1">
+      <div>
+        <div class="eyebrow">TEREX GENIE 고소차 프레임 · 공정현황 기준</div>
+        <h1>TC TECH 고소차 프레임 통합 관리</h1>
+        <div class="meta" id="last">공정현황 불러오는 중…</div>
+      </div>
+      <div class="right"><span id="who"></span><button class="lo" id="logout" type="button">로그아웃</button></div>
+    </div>
+    <nav class="tabs main" id="tabs" role="tablist" aria-label="메뉴"></nav>
+    <nav class="tabs sub" id="subtabs" role="tablist" aria-label="하위 메뉴"></nav>
   </header>
   <div class="body" id="body"></div>
-  <nav class="sheetbar" id="sheets" role="tablist" aria-label="시트"></nav>
 </section>
 
 <script src="vendor/supabase.js"></script>
@@ -78,19 +91,17 @@
 (function () {
   'use strict';
   const sb = TCA.sb;
-  /* 시트 탭 — 설계서 INT-000. page 가 있는 탭만 지금 열림, 나머지는 개발 단계 안내 */
-  const SHEETS = [
-    { id: 'dash',   name: '대시보드',   color: '#3b4149', stage: 5 },
-    { id: 'buy',    name: '구매',       color: '#1f5fa9', page: 'purchase.html' },
-    { id: 'weld',   name: '가접·용접',  color: '#1f7a44', page: 'process.html?v=weld' },
-    { id: 'paint',  name: '도장',       color: '#c2410c', page: 'process.html?v=paint' },
-    { id: 'pack',   name: '포장(보류)', color: '#c4b5fd', stage: 3, note: '공정현황 엑셀에 포장 칸이 생기면 열립니다.' },
-    { id: 'ship',   name: '출하',       color: '#be123c', page: 'process.html?v=ship' },
-    { id: 'close',  name: '업체 마감',  color: '#7c3aed', stage: 4 },
-    { sep: true },
-    { id: 'upload', name: '자료 올리기', color: '#64748b', page: 'upload.html' },
-    { id: 'set',    name: '설정',       color: '#64748b', stage: 6 }
+  /* 메뉴 — 큰 메뉴(그룹) › 하위 메뉴. page 가 있는 것만 열림, 나머지는 개발 단계 안내 */
+  const GROUPS = [
+    { id: 'dash',  name: '대시보드', subs: [{ id: 'dash', name: '대시보드', page: 'dash.html' }] },
+    { id: 'buy',   name: '구매관리', subs: [{ id: 'buy', name: '절단품 발주 · 입고 · 마감', page: 'purchase.html' }] },
+    { id: 'prod',  name: '생산관리', subs: [{ id: 'weld', name: '가접 · 용접', page: 'process.html?v=weld' }, { id: 'paint', name: '도장', page: 'process.html?v=paint' },
+                                           { id: 'pack', name: '포장 (보류)', note: '공정현황 엑셀에 포장 칸이 생기면 열립니다.' }] },
+    { id: 'ship',  name: '출하관리', subs: [{ id: 'ship', name: '출하 현황', page: 'process.html?v=ship' }] },
+    { id: 'close', name: '업체 마감', subs: [{ id: 'close', name: '업체별 월 마감', stage: 4 }] },
+    { id: 'set',   name: '설정',     subs: [{ id: 'upload', name: '자료 올리기', page: 'upload.html' }, { id: 'account', name: '계정 · 비밀번호', stage: 6 }] }
   ];
+  const SUB = {}; GROUPS.forEach(g => g.subs.forEach(s => { s.group = g.id; SUB[s.id] = s; }));
   const $ = id => document.getElementById(id);
   const frames = {};
   let current = null;
@@ -102,30 +113,26 @@
 
   function show(which) { $('login').hidden = which !== 'login'; $('app').hidden = which !== 'app'; }
 
-  function buildSheets() {
-    const bar = $('sheets'); bar.innerHTML = '';
-    SHEETS.forEach(s => {
-      if (s.sep) { const d = document.createElement('span'); d.className = 'sep'; bar.appendChild(d); return; }
-      const b = document.createElement('button');
-      b.type = 'button'; b.role = 'tab'; b.dataset.id = s.id; b.style.setProperty('--tab', s.color);
-      b.innerHTML = '<i style="background:' + s.color + '"></i>' + s.name;
-      if (!s.page) { b.classList.add('later'); b.title = s.stage + '단계에서 열립니다'; }
-      b.onclick = () => openSheet(s.id);
-      bar.appendChild(b);
-    });
+  function buildTabs() {
+    $('tabs').innerHTML = GROUPS.map(g => '<button type="button" role="tab" data-g="' + g.id + '"' + (g.subs.some(s => s.page) ? '' : ' class="later" title="' + (g.subs[0].stage || '') + '단계에서 열립니다"') + '>' + g.name + '</button>').join('');
   }
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = GROUPS.find(x => x.id === b.dataset.g); openSheet(localStorage.getItem('tca-sub-' + g.id) || g.subs[0].id); });
+  $('subtabs').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) openSheet(b.dataset.s); });
 
-  function openSheet(id) {
-    const s = SHEETS.find(x => x.id === id) || SHEETS.find(x => x.id === 'buy');
-    current = s.id; localStorage.setItem('tca-sheet', s.id);
-    document.querySelectorAll('#sheets button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.id === s.id)));
+  function openSheet(id, opt) {
+    const s = SUB[id] || SUB.dash, g = GROUPS.find(x => x.id === s.group);
+    current = s.id; localStorage.setItem('tca-sheet', s.id); localStorage.setItem('tca-sub-' + g.id, s.id);
+    if (location.hash !== '#' + g.id + '/' + s.id) history.replaceState(null, '', '#' + g.id + '/' + s.id);
+    document.querySelectorAll('#tabs [data-g]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.g === g.id)));
+    $('subtabs').innerHTML = g.subs.map(x => '<button type="button" role="tab" data-s="' + x.id + '" aria-selected="' + (x.id === s.id) + '"' + (x.page ? '' : ' class="later"') + '>' + x.name + '</button>').join('');
     const body = $('body');
     Object.values(frames).forEach(f => f.hidden = true);
     const old = body.querySelector('.ph'); if (old) old.remove();
     if (s.page) {
-      if (!frames[s.id]) {   // 한 번 연 시트는 숨겼다가 다시 보여 준다 — 입력 중인 내용이 사라지지 않게
-        const f = document.createElement('iframe'); f.src = s.page; f.title = s.name; body.appendChild(f); frames[s.id] = f;
-      }
+      const q = opt && (opt.m || opt.chip) ? (s.page.includes('?') ? '&' : '?') + new URLSearchParams(Object.fromEntries(Object.entries({ m: opt.m, chip: opt.chip }).filter(([, v]) => v))).toString() : '';
+      if (!frames[s.id]) {   // 한 번 연 화면은 숨겼다가 다시 보여 준다 — 입력 중인 내용이 사라지지 않게
+        const f = document.createElement('iframe'); f.src = s.page + q; f.title = s.name; body.appendChild(f); frames[s.id] = f;
+      } else if (q) { try { frames[s.id].contentWindow.postMessage({ tca: 'set', m: opt.m, chip: opt.chip }, location.origin); } catch (e) {} }
       frames[s.id].hidden = false;
     } else {
       const ph = document.createElement('div'); ph.className = 'ph';
@@ -133,6 +140,7 @@
       body.appendChild(ph);
     }
   }
+  window.addEventListener('hashchange', () => { const id = (location.hash.split('/')[1] || ''); if (SUB[id] && id !== current) openSheet(id); });
 
   function dirtyFrames() {
     return Object.values(frames).some(f => {
@@ -148,8 +156,8 @@
       await sb.auth.signOut();
       show('login'); $('lgErr').textContent = '관리자 권한이 없는 계정입니다. 관리자에게 권한을 요청하세요.'; return;
     }
-    $('who').textContent = (me.profile.name || toId(me.user.email)) + ' (관리자)';
-    show('app'); buildSheets(); openSheet(localStorage.getItem('tca-sheet') || 'buy'); lastUpload();
+    $('who').innerHTML = '<b>' + (me.profile.name || toId(me.user.email)).replace(/[<>&]/g, '') + '</b> · 관리자';
+    show('app'); buildTabs(); openSheet((location.hash.split('/')[1]) || localStorage.getItem('tca-sheet') || 'dash'); lastUpload();
   }
 
   $('lgForm').addEventListener('submit', async e => {
@@ -174,17 +182,19 @@
     try {
       const { data } = await sb.from('pj_uploads').select('base_date,uploaded_at').order('id', { ascending: false }).limit(1);
       const r = data && data[0], el = $('last');
-      if (!r) { el.textContent = '공정현황 아직 없음 · '; return; }
+      if (!r) { el.textContent = '공정현황 아직 없음 — 설정 › 자료 올리기'; return; }
       const at = new Date(r.uploaded_at), today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
       let n = 0, dd = r.base_date; while (dd < today) { dd = new Date(Date.parse(dd) + 864e5).toISOString().slice(0, 10); const w = new Date(dd).getUTCDay(); if (w && w !== 6) n++; }
-      el.innerHTML = '공정현황 ' + (+r.base_date.slice(5, 7)) + '/' + (+r.base_date.slice(8)) + ' 판 · 올림 ' + at.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) +
-        (n >= 2 ? ' <b style="color:#FF8A8A">(근무일 ' + n + '일째 없음)</b>' : '') + ' · ';
+      el.innerHTML = '공정현황 <b>' + (+r.base_date.slice(5, 7)) + '/' + (+r.base_date.slice(8)) + ' 판</b> · 올림 ' + at.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) +
+        (n >= 2 ? ' · <b style="color:#A3182B">근무일 ' + n + '일째 새 파일 없음</b>' : '');
     } catch (e) {}
   }
   /* 자료 올리기에서 반영하면 공정 탭을 새로 읽는다 */
   window.addEventListener('message', e => {
-    if (e.origin !== location.origin || !e.data || e.data.tca !== 'pj-uploaded') return;
-    ['weld', 'paint', 'ship'].forEach(k => { if (frames[k]) frames[k].contentWindow.location.reload(); });
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.tca === 'go') { const id = String(e.data.to || '').split('/')[1]; if (SUB[id]) openSheet(id, e.data); return; }
+    if (e.data.tca !== 'pj-uploaded') return;
+    ['dash', 'weld', 'paint', 'ship'].forEach(k => { if (frames[k]) frames[k].contentWindow.location.reload(); });
     lastUpload();
   });
 

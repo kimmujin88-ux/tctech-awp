@@ -371,7 +371,16 @@
     $('src').innerHTML = SRC ? ' · <span class="sg hold">' + PJ.ymLabel(ui.m) + ' 마감 판 보는 중 — ' + esc(SRC.file_name) + ' (' + PJ.md(BASE) + ' 기준)</span>' : '';
     drawSummary(); drawMonths(); drawWeeks(); drawRec(); drawList();
   }
-  draw();
+  /* 대시보드에서 넘어올 때 — 달 · 칩 지정 (?m=YYYY-MM&chip=late 또는 postMessage) */
+  async function applyOpt(m, chip) {
+    if (m && m !== ui.m && [...$('selM').options].some(o => o.value === m)) { ui.m = m; $('selM').value = m; try { await useMonth(m); } catch (e) { await useMonth(LIVE_M); } }
+    if (chip && CHIPS.some(c => c[0] === chip)) ui.chip = chip;
+    draw();
+    if (chip) $('secList').scrollIntoView({ block: 'start' });
+  }
+  window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.tca === 'set') applyOpt(e.data.m, e.data.chip); });
+  const Q0 = new URLSearchParams(location.search);
+  if (Q0.get('m') || Q0.get('chip')) applyOpt(Q0.get('m'), Q0.get('chip')); else draw();
 })();
 </script>
 </body>
