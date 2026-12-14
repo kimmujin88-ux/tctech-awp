@@ -92,10 +92,16 @@
   const shipped = u => { const a = g(u, 'sh', 'a'); return !!(a && a.d); };
   const packed = u => { const a = g(u, 'sh', 'a'); return !!(a && a.c === 'packed'); };
   const shipLate = u => !shipped(u) && !u.hold && !!shipD(u) && shipD(u) < BASE;
+  /* 호기 순서대로 나가지 않으므로 (고객사 양해 · 타각번호 기준 2~3개월 안에 맞춤) 지연은 대수로 보고,
+     호기 단위 경고는 출하일에서 오래 지난 것만 — 60일 주의 · 90일 장기 */
+  const LONG1 = 60, LONG2 = 90;
+  const overDays = u => shipLate(u) ? PJ.days(shipD(u), BASE) : 0;
+  const ahead = u => shipped(u) && !!shipD(u) && shipD(u) > BASE;        // 계획일보다 먼저 나간 호기
+  const readyStock = u => !shipped(u) && !u.hold && (packed(u) || ['done', 'na'].includes(PJ.stage(u, 'dj', BASE).s) || (PJ.locOf(u) || {}).k === 'sh');
   let SOON = PJ.addDays(BASE, 14);
   const soon = u => !shipped(u) && !u.hold && !!shipD(u) && shipD(u) <= SOON;     // 지난 것 포함
   const dday = u => { if (shipped(u)) return ''; const sd = shipD(u); if (!sd) return '';
-    if (sd < BASE) return '<span class="sg late">' + PJ.days(sd, BASE) + '일 지남</span>';
+    if (sd < BASE) { const n = PJ.days(sd, BASE); return n >= LONG2 ? '<span class="sg late">' + n + '일 지남</span>' : n >= LONG1 ? '<span class="sg wip">' + n + '일 지남</span>' : '<span class="sg plan">' + n + '일 지남</span>'; }
     if (sd === BASE) return '<span class="sg wip">오늘</span>';
     return '근무일 ' + PJ.workdays(BASE, sd, H) + '일'; };
   /* 준비 상태 — 출하일까지 도장 · 포장이 끝날지 */
@@ -111,7 +117,7 @@
     const risk = dj.s === 'fix' || PJ.isLate(dj) || !pd || (sd && pd >= sd);
     const cur = PJ.current(u), where = L ? L.t : cur ? PJ.STAGE_NAME[cur] + ' 완료' : '미착수';
     return { s: risk ? 'risk' : 'plan', rk: risk ? 1 : 4,
-      h: '<span class="sg ' + (risk ? 'bad' : 'plan') + '">' + (risk ? '위험 · ' : '') + esc(where) + (pd ? ' · 도장 예정 ' + PJ.md(pd) : ' · 도장 계획 없음') + '</span>' };
+      h: '<span class="sg ' + (risk ? 'bad' : 'plan') + '">' + (risk ? '도장 늦음 · ' : '') + esc(where) + (pd ? ' · 도장 예정 ' + PJ.md(pd) : ' · 도장 계획 없음') + '</span>' };
   }
 
   /* ---------- 틀 ---------- */
@@ -138,8 +144,8 @@
       if (VIEW === 'ship') return { n: s.name,
         sp: c(u => PJ.planIn(u, 'sh', m)), sa: c(u => PJ.actIn(u, 'sh', m)),
         rest: c(u => PJ.planIn(u, 'sh', m) && !shipped(u) && shipD(u) >= BASE),
-        late: c(shipLate), lateP: c(u => shipLate(u) && packed(u)),
-        pk: c(u => packed(u) && !shipped(u)), risk: c(u => soon(u) && ready(u).s === 'risk'), hold: c(u => u.hold && !shipped(u)) };
+        behind: c(shipLate), ahead: c(ahead), l1: c(u => overDays(u) >= LONG1 && overDays(u) < LONG2), l2: c(u => overDays(u) >= LONG2),
+        pk: c(u => packed(u) && !shipped(u)), hold: c(u => u.hold && !shipped(u)) };
       if (VIEW === 'weld') return { n: s.name,
         gp: c(u => PJ.planIn(u, 'ga', m)), ga: c(u => PJ.actIn(u, 'ga', m)), yp: c(u => PJ.planIn(u, 'yj', m)), ya: c(u => PJ.actIn(u, 'yj', m)),
         lg: c(u => PJ.isLate(PJ.stage(u, 'ga', BASE))), ly: c(u => PJ.isLate(PJ.stage(u, 'yj', BASE))),
@@ -153,9 +159,12 @@
     const n = v => '<td class="n">' + (v || 0) + '</td>', L = v => '<td class="n' + (v ? ' k-late' : '') + '">' + (v || 0) + '</td>';
     let head, body;
     if (VIEW === 'ship') {
-      head = '<tr><th rowspan="2">모델</th><th colspan="4">출하 (' + PJ.ymLabel(m) + ')</th><th colspan="2">출하일 지남 (기준일)</th><th rowspan="2">패킹완료<br>출하 대기</th><th rowspan="2">2주 내 출하<br>준비 위험</th><th rowspan="2">홀딩</th></tr>' +
-        '<tr><th>계획</th><th>실적</th><th>달성</th><th>남은 계획</th><th>전체</th><th>그중 패킹완료</th></tr>';
-      body = r => n(r.sp) + n(r.sa) + '<td class="n">' + pct(r.sa, r.sp) + '</td>' + n(r.rest) + L(r.late) + n(r.lateP) + n(r.pk) + L(r.risk) + n(r.hold);
+      head = '<tr><th rowspan="2">모델</th><th colspan="4">출하 (' + PJ.ymLabel(m) + ')</th><th colspan="3">대수 기준 (기준일 ' + PJ.md(BASE) + ')</th><th colspan="2">오래 남은 호기</th><th rowspan="2">패킹완료<br>재고</th><th rowspan="2">홀딩</th></tr>' +
+        '<tr><th>계획</th><th>실적</th><th>달성</th><th>남은 계획</th><th>계획일 지난<br>미출하</th><th>먼저 나간<br>호기</th><th>과부족</th><th>' + LONG1 + '~' + (LONG2 - 1) + '일</th><th>' + LONG2 + '일+</th></tr>';
+      body = r => { const net = r.ahead - r.behind;
+        return n(r.sp) + n(r.sa) + '<td class="n">' + pct(r.sa, r.sp) + '</td>' + n(r.rest) + n(r.behind) + n(r.ahead) +
+          '<td class="n' + (net < 0 ? ' k-late' : net > 0 ? ' k-ok' : '') + '">' + (net > 0 ? '+' : '') + net + '</td>' +
+          '<td class="n' + (r.l1 ? ' k-warn' : '') + '">' + r.l1 + '</td>' + L(r.l2) + n(r.pk) + n(r.hold); };
     } else if (VIEW === 'weld') {
       head = '<tr><th rowspan="2">모델</th><th colspan="3">가접 (' + PJ.ymLabel(m) + ')</th><th colspan="3">용접 (' + PJ.ymLabel(m) + ')</th><th colspan="2">지연 (기준일)</th><th rowspan="2">진행 중</th><th rowspan="2">ERP 미등록</th></tr>' +
         '<tr><th>계획</th><th>실적</th><th>달성</th><th>계획</th><th>실적</th><th>달성</th><th>가접</th><th>용접</th></tr>';
@@ -165,7 +174,8 @@
         '<tr><th>계획</th><th>실적</th><th>달성</th><th>' + (+m.slice(5)) + '월정산</th><th>실적−정산</th></tr>';
       body = r => n(r.dp) + n(r.da) + '<td class="n">' + pct(r.da, r.dp) + '</td>' + L(r.ld) + n(r.wait) + n(r.wip) + n(r.st) + '<td class="n' + (r.da - r.st ? ' k-warn' : '') + '">' + ((r.da - r.st) > 0 ? '+' : '') + (r.da - r.st) + '</td>';
     }
-    $('secSum').innerHTML = '<h2>모델별 요약 <small>백쉽 · 폐기 제외 · 지연은 홀딩 제외 · 실적은 엑셀에 적힌 날짜 기준</small></h2><div class="scroll"><table class="t"><thead>' + head + '</thead><tbody>' +
+    $('secSum').innerHTML = '<h2>모델별 요약 <small>백쉽 · 폐기 제외 · 지연은 홀딩 제외 · 실적은 엑셀에 적힌 날짜 기준</small></h2>' +
+      (VIEW === 'ship' ? '<div class="note" style="margin:-4px 0 6px">호기 순서대로 나가지 않으므로 대수로 봅니다 — 과부족 = 먼저 나간 호기 − 계획일 지난 미출하 (− 면 그만큼 계획보다 덜 나감). 호기 단위로는 출하일에서 ' + LONG1 + '일 넘게 남은 것만 경고합니다.</div>' : '') + '<div class="scroll"><table class="t"><thead>' + head + '</thead><tbody>' +
       rows.map(r => '<tr><td><b>' + esc(r.n) + '</b></td>' + body(r) + '</tr>').join('') +
       (rows.length > 1 ? '<tr class="sum"><td>합계</td>' + body(tot) + '</tr>' : '') + '</tbody></table></div>';
   }
@@ -202,27 +212,30 @@
       (rows && S.length > 1 ? '<tr class="sum"><td>합계</td>' + tot.map((c, i) => cell(c, D[i])).join('') + '</tr>' : '') + '</tbody></table></div>';
   }
 
-  /* ---------- 3'. 준비 상태 (2주 내 출하 예정 호기) ---------- */
+  /* ---------- 3'. 출하 준비 (대수) — 2주 안에 나갈 대수 vs 나갈 수 있는 대수 ----------
+     호기 순서와 관계없이 준비된 호기가 먼저 나가므로, 모델별로 수량을 맞춰 본다 */
   function drawReady() {
-    const A = units().filter(x => soon(x.u)).map(x => Object.assign(x, { rd: ready(x.u) })), L = A.filter(x => x.rd.s !== 'ok')
-      .sort((a, b) => (shipLate(a.u) ? 0 : 1) - (shipLate(b.u) ? 0 : 1) || shipD(a.u).localeCompare(shipD(b.u)) || a.rd.rk - b.rd.rk || a.si - b.si || a.u.r - b.u.r);
-    const c = s => A.filter(x => x.rd.s === s).length;
-    $('secRec').innerHTML = '<h2>출하 준비 상태 <small>출하일이 ' + PJ.md(SOON) + '까지인데 아직 출하 안 된 호기 ' + A.length + '대 (출하일 지난 것 포함, 홀딩 제외) — ' +
-      '<span class="k-late">위험 ' + c('risk') + '</span> · 포장 전 ' + c('pack') + ' · 도장 예정 ' + c('plan') + ' · <span class="k-ok">패킹완료 ' + c('ok') + '</span> · 아래 표는 패킹완료를 뺀 ' + L.length + '대</small></h2>' +
-      (L.length ? '<div class="scroll" style="max-height:380px"><table class="t"><thead><tr><th>출하일</th><th>남은 날</th><th>모델</th><th>호기</th><th>용접 실적</th><th>도장 실적</th><th>준비 상태</th><th>비고</th></tr></thead><tbody>' +
-        L.slice(0, 400).map(x => '<tr><td class="c">' + PJ.md(shipD(x.u)) + '</td><td class="c">' + dday(x.u) + '</td><td>' + esc(x.s.name) + '</td><td><a class="ho" data-u="' + x.id + '">' + esc(PJ.unitLabel(x.u)) + '</a></td><td class="c">' + d(g(x.u, 'yj', 'a')) +
-          '</td><td class="c">' + d(g(x.u, 'dj', 'a')) + '</td><td>' + x.rd.h + '</td><td class="note">' + esc(x.u.note || '') + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="empty">2주 안에 출하할 호기는 모두 패킹완료입니다.</div>') +
-      '<div class="note">위험 = 도장이 안 끝났고, 도장 계획일이 출하일 이후이거나 없음 · 도장 지연 · 불량 수정 중. 포장 전 = 도장 완료(또는 「패킹대기」) · 출하(실적) 칸에 「패킹완료」 없음.</div>';
+    const rows = sheets().map(s => { const U = s.units.filter(PJ.normal), c = f => U.filter(f).length;
+      const need = c(soon), pk = c(u => packed(u) && !shipped(u) && !u.hold), done = c(u => readyStock(u) && !packed(u)), wip = c(u => !shipped(u) && !u.hold && !readyStock(u) && ['wip', 'wait', 'fix'].includes(PJ.stage(u, 'dj', BASE).s));
+      return { n: s.name, need, pk, done, wip, gap: pk + done - need }; }).filter(r => r.need || r.pk || r.done);
+    const T = { need: 0, pk: 0, done: 0, wip: 0, gap: 0 }; rows.forEach(r => Object.keys(T).forEach(k => T[k] += r[k]));
+    const tr = (r, b) => '<tr' + (b ? ' class="sum"' : '') + '><td>' + (b ? '합계' : '<b>' + esc(r.n) + '</b>') + '</td><td class="n">' + r.need + '</td><td class="n">' + r.pk + '</td><td class="n">' + r.done + '</td><td class="n">' + (r.pk + r.done) +
+      '</td><td class="n' + (r.gap < 0 ? ' k-late' : ' k-ok') + '">' + (r.gap > 0 ? '+' : '') + r.gap + '</td><td class="n">' + r.wip + '</td><td class="c">' + (b ? '' : r.gap < 0 ? (r.gap + r.wip < 0 ? '<span class="sg bad">부족</span>' : '<span class="sg wip">도장 중인 것까지 필요</span>') : '<span class="sg ok">충분</span>') + '</td></tr>';
+    $('secRec').innerHTML = '<h2>출하 준비 (대수) <small>' + PJ.md(SOON) + '까지 나가야 할 대수(계획일 지난 미출하 포함 · 홀딩 제외) vs 지금 나갈 수 있는 대수</small></h2>' +
+      (rows.length ? '<div class="scroll"><table class="t"><thead><tr><th>모델</th><th>나가야 할 대수</th><th>패킹완료</th><th>도장 완료 · 포장 전</th><th>준비 합계</th><th>과부족</th><th>도장 진행 중</th><th>판정</th></tr></thead><tbody>' +
+        rows.map(r => tr(r)).join('') + (rows.length > 1 ? tr(T, true) : '') + '</tbody></table></div>' : '<div class="empty">2주 안에 나갈 계획이 없습니다.</div>') +
+      '<div class="note">준비된 호기는 자기 출하일과 관계없이 먼저 나갈 수 있다고 보고 셉니다. 「도장 진행 중」은 이송대기 · 하도 · 상도 · 쇼트 · 수정 중 호기입니다. 호기별로 보려면 아래 목록의 「2주 내 출하」 칩.</div>';
   }
 
   /* ---------- 월별 실적 (월 마감 판 기준) ----------
      지난달 = 그 달 마감 판의 집계, 이번 달 = 최신 공정현황 (진행 중) */
-  const METRICS = { weld: [['yj', '용접 실적'], ['ga', '가접 실적'], ['erp', '용접 ERP 등록']], paint: [['dj', '도장 실적'], ['st', '도장 정산']], ship: [['sh', '출하 실적'], ['back', '백쉽품 재출하']] }[VIEW];
+  const METRICS = { weld: [['yj', '용접 실적'], ['ga', '가접 실적'], ['erp', '용접 ERP 등록']], paint: [['dj', '도장 실적'], ['st', '도장 정산']], ship: [['sh', '출하 실적'], ['back', '백쉽품 재출하'], ['shb', '출하 + 백쉽 재출하']] }[VIEW];
   function drawMonths() {
     const k = ui.metric || METRICS[0][0], first = CLOSE.length ? CLOSE[0].month : LIVE_M;
     const M = []; for (let m = first < PJ.addMonths(LIVE_M, -11) ? PJ.addMonths(LIVE_M, -11) : first; m <= LIVE_M; m = PJ.addMonths(m, 1)) M.push(m);
     const liveStats = PJ.closeStats(LIVE, LIVE_M);
-    const val = (name, m) => { if (m === LIVE_M) return liveStats[name] ? liveStats[name][k] : null; const c = closeOf(m); return c && c.stats && c.stats[name] ? c.stats[name][k] : null; };
+    const pick = o => o ? (k === 'shb' ? (o.sh || 0) + (o.back || 0) : o[k]) : null;
+    const val = (name, m) => { if (m === LIVE_M) return pick(liveStats[name]); const c = closeOf(m); return pick(c && c.stats && c.stats[name]); };
     const names = []; LIVE.sheets.forEach(s => names.push(s.name)); CLOSE.forEach(c => Object.keys(c.stats || {}).forEach(n => { if (!names.includes(n)) names.push(n); }));
     const S = names.filter(n => !ui.sheet || ui.sheet === n), tot = M.map(() => null);
     const cell = (v, m) => '<td class="n' + (m === ui.m ? '" style="background:#EEF4FA' : '') + '">' + (v == null ? '<span style="color:#C0C8D0">—</span>' : v) + '</td>';
@@ -233,7 +246,7 @@
       '<select id="selMet" aria-label="항목">' + METRICS.map(x => '<option value="' + x[0] + '"' + (x[0] === k ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></span></h2>' +
       '<div class="scroll"><table class="t"><thead><tr><th>모델</th>' + M.map(m => '<th><a class="ho" data-mon="' + m + '">' + (+m.slice(5)) + '월' + (m === LIVE_M ? ' (진행)' : '') + '</a></th>').join('') + '<th>누계</th></tr></thead><tbody>' + rows +
       (S.length > 1 ? '<tr class="sum"><td>합계</td>' + tot.map((v, i) => cell(v, M[i])).join('') + '<td class="n">' + tot.reduce((a, v) => a + (v || 0), 0) + '</td></tr>' : '') + '</tbody></table></div>' +
-      '<div class="note">' + (VIEW === 'ship' ? '출하 실적 = 출하(실적) 날짜의 달 · 포장 · 출하 협력사 월 마감과 맞춰 볼 대수. 백쉽품 재출하는 합계에 넣지 않고 「백쉽품 재출하」 항목으로 따로 봅니다. '
+      '<div class="note">' + (VIEW === 'ship' ? '출하 실적 = 출하(실적) 날짜의 달 · 포장 · 출하 협력사 월 마감과 맞춰 볼 대수. 백쉽품(임의 타각번호로 수정 후 재출하)은 「출하 실적」에 넣지 않고 따로 셉니다 — 합친 대수는 「출하 + 백쉽 재출하」. '
         : VIEW === 'paint' ? '도장 정산 = 「N월정산」 호기 수 (도장 협력사 마감 기준). ' : '용접 ERP 등록 = ERP(용접) 칸 「N월등록 · N월선등록」 호기 수 (가접 · 용접 협력사 마감 기준). ') +
       '달 이름을 누르면 그 달 화면으로 바뀝니다.' + (missing.length ? ' <span class="k-warn">마감 판 없음: ' + missing.map(m => (+m.slice(5)) + '월').join(' · ') + ' — 자료 올리기 › 월 마감 판</span>' : '') + '</div>';
     $('selMet').onchange = e => { ui.metric = e.target.value; drawMonths(); };
@@ -270,8 +283,8 @@
   const N = x => PJ.normal(x.u);
   const CHIPS = VIEW === 'ship' ? [
       ['month', '이 달 계획 · 실적', x => N(x) && (PJ.planIn(x.u, 'sh', ui.m) || PJ.actIn(x.u, 'sh', ui.m))],
-      ['late', '출하일 지남', x => N(x) && shipLate(x.u)],
-      ['risk', '준비 위험 (2주 내)', x => N(x) && soon(x.u) && ready(x.u).s === 'risk'],
+      ['long', '오래 남은 호기 (' + LONG1 + '일+)', x => N(x) && overDays(x.u) >= LONG1],
+      ['risk', '도장 미완료 (2주 내)', x => N(x) && soon(x.u) && ready(x.u).s === 'risk'],
       ['soon', '2주 내 출하', x => N(x) && soon(x.u)],
       ['packed', '패킹완료 · 출하 대기', x => N(x) && packed(x.u) && !shipped(x.u)],
       ['hold', '홀딩', x => N(x) && x.u.hold && !shipped(x.u)],
@@ -306,7 +319,7 @@
     const all = units(VIEW === 'ship'), f = (CHIPS.find(c => c[0] === ui.chip) || CHIPS[0])[2];
     /* 문제 있는 호기부터 — 지연 › 진행 중(문제 포함) › 예정 › 완료, 같은 순위는 엑셀 순서 */
     const keys = VIEW === 'weld' ? ['ga', 'yj'] : ['dj'];
-    const rank = VIEW === 'ship' ? (x => x.u.back ? 8 : shipLate(x.u) ? 0 : ready(x.u).rk) : x => { const sts = keys.map(k => PJ.stage(x.u, k, BASE));
+    const rank = VIEW === 'ship' ? (x => x.u.back ? 8 : overDays(x.u) >= LONG1 ? 0 : ready(x.u).rk) : x => { const sts = keys.map(k => PJ.stage(x.u, k, BASE));
       return sts.some(PJ.isLate) ? 0 : sts.some(s => s.s === 'fix') ? 1 : sts.some(s => ['wip', 'wait'].includes(s.s)) ? 2 : sts.every(s => ['done', 'na'].includes(s.s)) ? 4 : 3; };
     shown = all.filter(f).map(x => Object.assign(x, { rk: rank(x) })).sort((a, b) => a.rk - b.rk || (VIEW === 'ship' ? String(shipD(a.u) || '9').localeCompare(String(shipD(b.u) || '9')) : 0) || a.si - b.si || a.u.r - b.u.r);
     $('secList').innerHTML = '<h2>호기 목록 <small>호기를 누르면 호기 카드</small><span class="r"><button class="btn" id="copy" type="button">목록 복사 (엑셀 붙여넣기용)</button></span></h2>' +
