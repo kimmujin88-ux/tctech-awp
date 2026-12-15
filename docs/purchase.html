@@ -631,6 +631,162 @@ table.lg td.db b,table.lg td.dr b{font-weight:500;font-size:12px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+<style id="theme-awp">
+/* ══════════ 통합 관리 디자인 통일 (「도면 표제란」) — 위의 기존 규칙을 색 · 모양만 덮어씀. 동작은 그대로 ══════════ */
+:root{
+  --ink:#15181C; --ink2:#2B3036; --paper:#EEECE6; --panel:#E5E2DA; --rule:#D2CEC3;
+  --steel:#6A6E73; --accent:#2A5DB0; --ok:#1E7B55; --warn:#A35C00; --bad:#B8232B; --signal:#F2B400; --card:#FBFAF7;
+  --cell-input:#FFF1C2; --cell-calc:#DDF0E7;
+  --ch-track:#E7E4DC; --ch-tick:#D2CEC3; --ch-grid:#E7E4DC; --ch-axis:#B9B4A8; --ch-1:#2A5DB0; --ch-line:#2A5DB0; --ch-fill:#2A5DB01f;
+  --font-n:"JetBrains Mono","Roboto Mono",ui-monospace,Consolas,monospace;
+}
+::selection{background:var(--signal);color:var(--ink)}
+/* 머리 — 먹색 띠 대신 표제란 한 줄 (통합 화면 위쪽 표제란과 이어지게) */
+.topbar{background:var(--card);color:var(--ink);border-bottom:2px solid var(--ink)}
+.topbar .logo b{font-weight:800;font-size:14px}
+.topbar .logo::before{content:"";width:4px;height:14px;background:var(--signal)}
+.topbar .right{color:var(--steel)}
+.topbar select{background:#fff;color:var(--ink);border-color:var(--ink2);border-radius:2px}
+.ghost{border:1px solid var(--ink2);border-radius:2px;color:var(--ink);background:var(--card)}
+.ghost:hover{background:var(--panel);color:var(--ink)}
+.ghost:focus-visible{outline:2px solid var(--signal)}
+body #syncStatus{color:var(--ok);font-weight:600}
+body #syncStatus[data-kind=error]{color:var(--bad)}
+body #offlineLoading{background:rgba(238,236,230,.95);color:var(--ink)}
+body .offline-notice{background:#FCEFD2;color:#6B3D00;border-left:4px solid var(--signal)}
+body button:focus-visible,body input:focus-visible,body select:focus-visible{outline:2px solid var(--signal)}
+/* 구매 안 왼쪽 메뉴 — 바깥 먹색 메뉴와 겹치지 않게 밝은 도면지 칸 */
+.lnb{background:var(--panel);color:var(--ink);border-right:1px solid var(--rule)}
+.grp>button{color:var(--ink);border-radius:0;font-weight:700}
+.grp>button:hover{background:#DAD6CC;color:var(--ink)}
+.grp>button .ico svg{stroke:var(--steel)}
+.grp>button:hover .ico svg,.grp.on>button .ico svg{stroke:var(--ink)}
+.grp>button .car{color:var(--steel)}
+.grp.on>button{color:var(--ink)}
+.sub button{color:#3A3F45;border-radius:0;border-left:3px solid transparent}
+.sub button:hover{background:#DAD6CC;color:var(--ink)}
+.sub button.act{background:var(--ink);color:#fff;border-left-color:var(--signal)}
+.grp>button:focus-visible,.sub button:focus-visible{outline:2px solid var(--signal)}
+.lnb .foldbtn{border-top:1px solid var(--rule)}
+.lnb .foldbtn button{color:var(--steel)}
+.lnb .foldbtn button:hover{color:var(--ink)}
+.frail{border-top:1px solid var(--rule)}
+.frail h5{color:var(--ink);font-weight:800}
+.frail label,.frail .fhint{color:var(--steel)}
+.frail input,.frail select{background:#fff;border:1px solid #B9B4A8;color:var(--ink);border-radius:2px}
+.frail input:focus,.frail select:focus{outline:2px solid var(--signal)}
+.frail .fbtn button{border-radius:2px}
+.frail .go{background:var(--ink);border-color:var(--ink);color:#fff}
+.frail .go:hover{background:var(--ink2)}
+.frail .rs{background:var(--card);color:var(--ink);border-color:#B9B4A8}
+/* 탭 — 각진 꼬리표 */
+.tabbar{background:var(--paper);border-bottom:1px solid var(--rule)}
+.tab{background:#E2DFD6;border-color:var(--rule);border-radius:0;color:#4A4F55}
+.tab:hover{background:#ECE9E2}
+.tab.on,.tab.on:hover{background:var(--card);color:var(--ink);font-weight:700;box-shadow:inset 0 2px 0 var(--ink)}
+.tabx{background:var(--paper);box-shadow:-10px 0 10px -4px var(--paper)}
+/* 본문 */
+.main{background:var(--paper)}
+.pagehead h2{font-weight:800;letter-spacing:-.4px}
+.pagehead .crumb b{background:var(--ink);color:var(--signal);border-color:var(--ink);border-radius:0}
+.btn{border-radius:2px;border-color:var(--ink2);background:var(--card)}
+.btn:hover{border-color:var(--ink);color:var(--ink);background:var(--panel)}
+.btn:focus-visible{outline:2px solid var(--signal)}
+.btn.solid{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.solid:hover{background:var(--ink2);color:#fff}
+.btn[disabled]:hover{background:var(--card)}
+.seg{border-radius:2px;border-color:var(--ink2);background:var(--card)}
+.seg button.on{background:var(--ink);color:#fff;box-shadow:inset 0 -3px 0 var(--signal)}
+.kpi{background:var(--card);border-radius:0;border-top:2px solid var(--ink)}
+.kpi.click:hover{border-color:var(--ink);background:#FFF7DA}
+.kpi .val{font-family:var(--font-n);font-weight:700}
+.card{background:var(--card);border-radius:0;border-top:2px solid var(--ink)}
+.card>header h3{font-weight:800;font-size:13.5px;display:flex;align-items:center;gap:7px}
+.card>header h3::before{content:"";width:4px;height:13px;background:var(--signal)}
+thead th{background:var(--panel);color:var(--ink2);font-weight:700;border-bottom:1.5px solid var(--ink2)}
+tbody tr:hover{background:#FFF7DA}
+tr.sel td,table.lg tr.sel td{background:#FFF1C2}
+.tag{border-radius:2px}
+.fchip{border-radius:2px;background:var(--card)}
+.fchip.on{background:var(--ink);border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--signal)}
+.trk{border-radius:0;background:var(--ch-track)}.trk>i{border-radius:0;background:#2A5DB0}.trk>i.full{background:#1E7B55}.trk>i.none{background:#B8232B}
+.bar{border-radius:0;background:var(--ch-track)}
+.form,.pvl{background:var(--panel)}
+.field input,.field select,.msel select{border-radius:2px;border-color:#B9B4A8}
+.field input:focus,.field select:focus,.cellin:focus{outline:2px solid var(--signal);border-color:var(--ink)}
+.cellin{border-radius:0}
+.hint{background:var(--card)}
+.hint.warn{background:#FCEFD2;color:#6B3D00}
+.linkbtn{color:var(--accent)}
+.matrix tbody th{background:var(--card)}
+.matrix td.cellv:hover{background:#FFF1C2;color:var(--ink)}
+.vgrid{background:var(--panel)}
+.vcard{background:var(--card);border-radius:0;border-top:2px solid var(--ink)}
+.vcard h4 .code{border-radius:0;color:var(--signal)}
+.pdrop{border-radius:0;border-color:#A9A498;background:repeating-linear-gradient(135deg,var(--card) 0 10px,#F4F2EC 10px 20px)}
+.pdrop.on{border-color:var(--ink);background:#FFF7DA}
+.pqi{border-radius:0}.pqi.on{border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--signal)}
+.pck{border-radius:0;background:var(--card)}
+.ctab td.csel,.ctab th.csel{background:#FFE58A!important}
+.ctab td.csel.ct{box-shadow:inset 0 2px 0 var(--ink)}.ctab td.csel.cbm{box-shadow:inset 0 -2px 0 var(--ink)}
+.ctab td.csel.ct.cbm{box-shadow:inset 0 2px 0 var(--ink),inset 0 -2px 0 var(--ink)}
+.ctab td.csel.cl{border-left-color:var(--ink)}.ctab td.csel.cr{border-right-color:var(--ink)}
+.ctab td .xin{border-color:var(--ink)}
+.cbar{background:var(--card)}
+.dlg{border-radius:0;border-top:4px solid var(--signal);background:var(--card)}
+.dlg-bg{background:rgba(21,24,28,.55)}
+.upl{border-radius:0;background:var(--card);border-color:#A9A498}
+.eslot{border-radius:0}
+/* 보고서 · 상황판 머리띠 — 남색 띠 대신 도면지 위 먹선 */
+.dband,.bxw .dband{background:var(--card);color:var(--ink);border-radius:0;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule)}
+.dbc{color:var(--steel)}
+.dbt h2{font-weight:800;letter-spacing:-.4px}
+.dbt p,.dbf label{color:var(--steel)}
+.dbf select{background:#fff;color:var(--ink);border-color:var(--ink2);border-radius:2px}
+.dbf select:focus-visible{outline-color:var(--signal)}
+.dbp button{color:var(--steel)}
+.dbp button:hover{color:var(--ink)}
+.dbp button[aria-selected=true]{color:var(--ink);font-weight:800;border-bottom-color:var(--signal)}
+.dk,.dc{background:var(--card);border-radius:0;border-color:var(--rule)}
+.dc{border-top:2px solid var(--ink)}
+.dk .dv{font-family:var(--font-n);font-weight:700}
+.dc>header h3{font-weight:800}
+.vtip{background:var(--ink);border-radius:0;border-top:3px solid var(--signal)}
+/* 종합 상황판 — 검은 바탕 · 무지개 타일 → 밝은 도면지 · 공정 색 띠 */
+.bxw{background:transparent;color:var(--ink);border-radius:0;padding:0}
+.bxw .dband{margin:0 0 10px;padding:10px 16px 0}
+.bxw .hint{background:var(--card);color:var(--steel);border-color:var(--rule)}
+.bxk{gap:10px;margin-bottom:10px}
+.bk{background:var(--card);color:var(--ink);border:1px solid var(--rule);border-top:4px solid var(--kc,#15181C);border-radius:0}
+.bk.c1{--kc:#15181C;background:var(--card)}.bk.c2{--kc:#2A5DB0;background:var(--card)}.bk.c3{--kc:#008F7A;background:var(--card)}.bk.c4{--kc:#C96F22;background:var(--card)}.bk.c5{--kc:#6B5B95;background:var(--card)}
+.bk[data-dgo]:hover{filter:none;background:#FFF7DA}
+.bk:focus-visible{outline:2px solid var(--signal)}
+.bk .ic{stroke:var(--kc);stroke-width:2.6;width:56px;height:56px;opacity:.9}
+.bk h4,.bk.c1 h4,.bk.c2 h4,.bk.c3 h4,.bk.c4 h4,.bk.c5 h4{color:var(--ink);font-weight:800;font-size:16px}
+.bkt th{color:var(--steel);opacity:1}.bkt td:first-child,.bkl,.bks{color:var(--steel);opacity:1}
+.bxg{gap:10px}
+.bp{background:var(--card);border:1px solid var(--rule);border-top:2px solid var(--ink);border-radius:0}
+.bp>h3{color:var(--ink);font-weight:800}
+.bp>h3 span,.bp .bsub{color:var(--steel)}
+.bp .bsub b{color:var(--ink)}
+.bp .empty2{color:var(--steel)}
+.bleg{color:#3A3F45}
+.bxw .viz .vgl{stroke:#E7E4DC}.bxw .viz .vz0{stroke:#2B3036}
+.bxw .viz .vax,.bxw .viz .vxs{fill:#6A6E73}
+.bxw .viz .vxl{fill:#3A3F45}
+.bxw .viz .vlb,.bxw .viz .vgv{fill:#15181C}
+.bxw .viz .vtd{stroke:#6A6E73}.bxw .viz .vtdl,.bxw .viz .vgs{fill:#6A6E73}
+.bxw .viz .vhit:hover{fill:rgba(242,180,0,.10)}
+.bxw .tmg{background:var(--card)}
+.bxw .tmc:hover{outline-color:var(--ink)}
+.bhm div:hover{outline-color:var(--ink)}
+.bsr{color:#3A3F45}.bsr:hover{color:var(--ink)}
+.bst{background:#E7E4DC}
+.bsr b{color:var(--ink)}.bsr b em{color:var(--steel)}
+.dbar i{background:#C96F22}.rbar i{background:#2A5DB0}
+.dbar,.rbar{background:#E7E4DC;border-radius:0}
+@media print{.dband,.bxw .dband{border:0}}
+</style>
 </head>
 <body>
 <header class="topbar">
@@ -1833,8 +1989,8 @@ function dashSum(D,s){
    ① 종합 상황판 (v1.9) — 검은 바탕 한 화면. 색 머리 타일 5개 + 5열 패널 16개.
    숫자는 모두 dashData() 와 같은 자료에서 계산한다. 3D · 이중 축 없음 (막대 높이 = 값).
    ============================================================ */
-const BXC = {plan:'#24425E', blue:'#2F8FE8', cyan:'#19D3F0', mint:'#14E0C8', green:'#17A34A', yellow:'#F2E36B',
-  red:'#E5303B', pink:'#F08CA0', violet:'#6D3FA8', lilac:'#C58BF2', purple:'#9B5DE5', gray:'#5A5A5A'};
+const BXC = {plan:'#B9B4A8', blue:'#2A5DB0', cyan:'#2A5DB0', mint:'#008F7A', green:'#1E7B55', yellow:'#2A5DB0',
+  red:'#B8232B', pink:'#C96F22', violet:'#8C939C', lilac:'#2A5DB0', purple:'#2A5DB0', gray:'#A3A6A9'};
 /* 축 최댓값 — 모두 0 이거나 작은 정수(대 · 건)면 0~4 로 잡아 눈금 숫자가 겹치지 않게 */
 const bxTop = a => { const m=Math.max(...a); return m<4&&a.every(v=>Number.isInteger(v))?4:(m>0?m:4); };
 /* 막대 · 표식 · 선 (값 축 하나) — cats:[[이름,보조]], bars:[{n,c,v,lab}], marks:[{n,c,v}], lines:[{n,c,v,dash}] */
@@ -1890,8 +2046,8 @@ function dvGauge(el,c){
   const seg=(f0,f1,col)=>{ const a0=Math.PI*(1+f0), a1=Math.PI*(1+f1), [x1,y1]=P(R,a0),[x2,y2]=P(R,a1),[x3,y3]=P(r,a1),[x4,y4]=P(r,a0);
     return `<path d="M${x1},${y1}A${R},${R} 0 0 1 ${x2},${y2}L${x3},${y3}A${r},${r} 0 0 0 ${x4},${y4}Z" fill="${col}"/>`; };
   const v=Math.max(0,Math.min(1,c.v||0)), a=Math.PI*(1+v), [nx,ny]=P(R*0.92,a);
-  let g=(c.segs||[[0,.4,'#9FD3B0'],[.4,.75,'#17A34A'],[.75,1,'#0F7A3D']]).map(s=>seg(s[0],s[1],s[2])).join('');
-  g+=`<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#F2F2F2" stroke-width="2.5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="#F2F2F2" stroke="#262626" stroke-width="2"/>`;
+  let g=(c.segs||[[0,.4,'#E5E2DA'],[.4,.75,'#97B0DC'],[.75,1,'#2A5DB0']]).map(s=>seg(s[0],s[1],s[2])).join('');
+  g+=`<line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#15181C" stroke-width="2.5" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="6" fill="#15181C" stroke="#FBFAF7" stroke-width="2"/>`;
   g+=`<text x="${cx}" y="${cy+22}" class="vgv" text-anchor="middle">${esc(c.lab)}</text><text x="${cx}" y="${cy+37}" class="vgs" text-anchor="middle">${esc(c.sub||'')}</text>`;
   g+=`<text x="${cx-R}" y="${cy+14}" class="vax" text-anchor="middle">0</text><text x="${cx+R}" y="${cy+14}" class="vax" text-anchor="middle">100%</text>`;
   el.innerHTML=dvSvg(W,H,`<g data-tip="${esc(c.tip||c.lab)}">${g}</g>`);
@@ -1911,12 +2067,12 @@ function dvDots(el,c){
       if(rad>=7) g+=`<text x="${X(p.d)}" y="${cy+3.4}" class="vdq" fill="${st.t}" text-anchor="middle">${p.q}</text>`; }); });
   el.innerHTML=dvSvg(W,H,g);
 }
-const BXDOT = {done:{f:'#17A34A',s:'#17A34A',t:'#fff'}, part:{f:'#2F8FE8',s:'#2F8FE8',t:'#fff'}, open:{f:'#262626',s:'#7FD1A0',t:'#E6E6E6'}, late:{f:'#E5303B',s:'#E5303B',t:'#fff'}};
+const BXDOT = {done:{f:'#1E7B55',s:'#1E7B55',t:'#fff'}, part:{f:'#2A5DB0',s:'#2A5DB0',t:'#fff'}, open:{f:'#FBFAF7',s:'#008F7A',t:'#15181C'}, late:{f:'#B8232B',s:'#B8232B',t:'#fff'}};
 /* 짧은 모델 이름 — 같은 이름이 둘이면 업체 앞 두 글자를 붙인다 */
 function bxNames(ms){ const sh=b=>b.label.replace(/^GS4655 DC$/,'GS DC').replace(/^GS4655 /,'').replace(' Steer Axle',' S/A').replace(' Rear Axle',' R/A').replace(/^(S\d+XC) DC$/,'$1');
   const cnt={}; ms.forEach(m=>{ const k=sh(m.b); cnt[k]=(cnt[k]||0)+1; });
   const out=new Map(); ms.forEach(m=>{ const k=sh(m.b); out.set(m.b.id, cnt[k]>1?k+'·'+vShort(m.v).slice(0,2):k); }); return out; }
-const bxHeat = r => r>=1?['#F4C7BC','#3A0D0D']:(r>=.75?['#E89384','#3A0D0D']:(r>=.5?['#D9574F','#fff']:(r>=.25?['#C0302F','#fff']:(r>0?['#8B1E1E','#fff']:['#5C1515','#fff']))));
+const bxHeat = r => r>=1?['#2A5DB0','#fff']:(r>=.75?['#5F86C6','#fff']:(r>=.5?['#97B0DC','#15181C']:(r>=.25?['#CBD8EE','#15181C']:(r>0?['#EEF2F8','#15181C']:['#F4F2EC','#B8232B']))));   // 디자인 통일 — 진할수록 많이 들어옴
 const bxLeg = items => `<div class="bleg">${items.map(([t,c,ln])=>`<span><i class="${ln?'ln':''}" style="background:${c}"></i>${t}</span>`).join('')}</div>`;
 const bxP = (area,t,sub,body,extra) => `<section class="bp" style="grid-area:${area}"><h3>${t}${sub?`<span>${sub}</span>`:''}</h3>${extra||''}${body}</section>`;
 
@@ -1976,18 +2132,18 @@ function dashBoard(D,s){
   const cnt={done:0,part:0,open:0}; D.os.forEach(o=>cnt[stepOf(o)]++);
   const b1=bxP('b1','입고율 (금액)','',vz(128,el=>dvGauge(el,{v:D.oAmtT?D.rAmtT/D.oAmtT:0,lab:pct1(D.rAmtT,D.oAmtT)+'%',sub:`${eok(D.rAmtT)} / ${eok(D.oAmtT)}원`,tip:`입고율 (금액)\n입고 ${won(D.rAmtT)}원 / 발주 ${won(D.oAmtT)}원`}),'입고율 계기'));
   const b2=bxP('b2','발주 라인 완료율','',vz(128,el=>dvGauge(el,{v:D.os.length?cnt.done/D.os.length:0,lab:pct1(cnt.done,D.os.length)+'%',sub:`${cnt.done} / ${D.os.length}라인 · 지연 ${D.late.length}`,
-      tip:`발주 라인 완료율\n입고 완료 ${cnt.done} · 일부 ${cnt.part} · 남음 ${cnt.open}라인\n납기 지연 ${D.late.length}라인`,segs:[[0,.4,'#A7D8B8'],[.4,.75,'#22B35C'],[.75,1,'#0F7A3D']]}),'라인 완료율 계기'));
+      tip:`발주 라인 완료율\n입고 완료 ${cnt.done} · 일부 ${cnt.part} · 남음 ${cnt.open}라인\n납기 지연 ${D.late.length}라인`,segs:[[0,.4,'#E5E2DA'],[.4,.75,'#97B0DC'],[.75,1,'#2A5DB0']]}),'라인 완료율 계기'));
   /* b3 납기 일정 보드 */
   const top=ms.slice().sort((a,b)=>b.amt-a.amt).slice(0,6);
   const rows=top.map(m=>({n:lab(m),pts:D.os.filter(o=>o.bom===m.b.id).sort((a,b)=>a.due<b.due?-1:1).map(o=>{ const st=D.sig(o)==='late'?'late':stepOf(o);
       return {d:dayOf(o.due),q:o.qty,st,tip:`${mName(m)} · ${o.due}\n발주 ${won(o.qty)}대 · 입고 ${won(recvQty(o))}대\n${{done:'입고 완료',part:'일부 입고',open:'입고 전',late:'납기 지연'}[st]}`}; })}));
   const b3=bxP('b3','납기 일정 보드','금액 상위 6 모델',vz(128,el=>dvDots(el,{rows,last,weeks:wk,mon,today:D.cur0?tdD:0}),'모델별 납기 일정')
-      +bxLeg([['입고 완료',BXDOT.done.f],['일부',BXDOT.part.f],['입고 전','#7FD1A0'],['지연',BXDOT.late.f]]));
+      +bxLeg([['입고 완료',BXDOT.done.f],['일부',BXDOT.part.f],['입고 전','#008F7A'],['지연',BXDOT.late.f]]));
   /* c1 트리맵 — 업체 · 모델 발주금액 */
-  const c1=bxP('c1','업체 · 모델 발주금액','칸 크기 = 금액',vz(128,el=>dvTree(el,{ramp:['#FDD9A8','#FBB561','#F79A3E','#F07F1F','#E2690F','#C9560F','#A8430F'],
+  const c1=bxP('c1','업체 · 모델 발주금액','칸 크기 = 금액',vz(128,el=>dvTree(el,{ramp:['#E3EAF5','#C6D4EC','#A3BADF','#7F9FD1','#5C84C2','#3F6CB6','#2A5DB0'],
       items:ms.map(m=>({g:vShort(m.v),n:lab(m),s:eok(m.amt)+'원',v:m.amt,tip:tipM(m)}))}),'업체 · 모델 발주금액'));
   /* c2 업체별 누적 입고율 (%) — 이달 입고 실적 ÷ 이달 발주 대수 */
-  const VC=['#FDE047','#FB923C','#F97316','#FDBA74'];
+  const VC=['#2A5DB0','#008F7A','#C96F22','#8C939C'];
   const vser=vs.map((x,i)=>{ const rr=D.rs.filter(r=>bomOf(r.bom).vendor===x.v.code); let t=0;
     return {n:vShort(x.v),c:VC[i%VC.length],dots:true,w:1.6,v:days.map(d=>{ t+=sum(rr.filter(r=>dayOf(r.date)===d),r=>r.qty); return d<=tdD?Math.round(t/x.plan*1000)/10:null; })}; });
   const c2=bxP('c2','업체별 누적 입고율','(%) 입고 실적 ÷ 발주 대수',vz(112,el=>dvLines(el,{labels:days.map(dl),series:vser,ax:v=>v+'%',fmt:v=>v+'%',today:D.cur0?tdD-1:null,every:7}),'업체별 누적 입고율')
@@ -1999,7 +2155,7 @@ function dashBoard(D,s){
       fmt:v=>won(v)+'대',ax:v=>won(v),short:v=>won(v)}),'다음 달 주차별 납기')+bxLeg(nvs.map((v,i)=>[vShort(v),VC[i%VC.length]])):'<div class="empty2">다음 달 발주 없음</div>');
   /* d1 모델 입고율 칸 */
   const hm=ms.slice().sort((a,b)=>a.rate-b.rate);
-  const d1=bxP('d1','모델 입고율','진할수록 덜 들어옴',`<div class="bhm" style="grid-template-rows:repeat(${Math.ceil(hm.length/4)},1fr)">${hm.map(m=>{ const [bg,fg]=bxHeat(m.rate);
+  const d1=bxP('d1','모델 입고율','진할수록 많이 들어옴',`<div class="bhm" style="grid-template-rows:repeat(${Math.ceil(hm.length/4)},1fr)">${hm.map(m=>{ const [bg,fg]=bxHeat(m.rate);
       return `<div style="background:${bg};color:${fg}" data-lbom="${m.b.id}" data-tip="${esc(tipM(m))}"><b>${esc(lab(m))}</b><span>${Math.round(m.rate*100)}%</span></div>`; }).join('')}</div>`);
   /* d2 미입고 잔액 Top 5 */
   const rem5=ms.filter(m=>m.remAmt>0).sort((a,b)=>b.remAmt-a.remAmt).slice(0,5);
@@ -2018,28 +2174,28 @@ function dashBoard(D,s){
       fmt:v=>won(v)+'대',ax:v=>won(v),short:v=>won(v),every:1,today:ti>=0?ti+(tdD-wk[ti].a+0.5)/(wk[ti].b-wk[ti].a+1):null,todayLab:'오늘'}),'주차별 납기와 입고 대수')+bxLeg([['납기',BXC.violet],['입고',BXC.lilac]]));
   /* e2 일별 입고 금액 + 평균 */
   const rd=rcvA.filter(v=>v>0), avg=rd.length?Math.round(rd.reduce((a,v)=>a+v,0)/rd.length):0;
-  const e2=bxP('e2','일별 입고 금액',`입고일 평균 ${eok(avg)}원`,vz(112,el=>dvCombo(el,{cats:days.map(d=>[String(d)]),bars:[{n:'입고 금액',c:BXC.purple,v:rcvA}],lines:avg?[{n:'입고일 평균',c:'#E6E6E6',dash:true,v:days.map(()=>avg)}]:[],
+  const e2=bxP('e2','일별 입고 금액',`입고일 평균 ${eok(avg)}원`,vz(112,el=>dvCombo(el,{cats:days.map(d=>[String(d)]),bars:[{n:'입고 금액',c:BXC.purple,v:rcvA}],lines:avg?[{n:'입고일 평균',c:'#15181C',dash:true,v:days.map(()=>avg)}]:[],
       fmt:v=>won(v)+'원',ax:eok,short:eok,every:5,maxW:12,tipHead:i=>dl(i+1)}),'일별 입고 금액'));
   /* e3 모델별 입고 진행 (%) */
   const pr=ms.slice().sort((a,b)=>b.rate-a.rate);
   const e3=bxP('e3','모델별 입고 진행','(%) 발주 라인 기준',`<div class="bsr-w">${pr.map(m=>`<div class="bsr" data-lbom="${m.b.id}" data-tip="${esc(tipM(m))}"><span>${esc(lab(m))}</span>
-      <span class="bst" style="background:#E9D5FF33"><i style="width:${Math.min(100,m.rate*100).toFixed(1)}%;background:#7C3AED"></i></span><b>${Math.round(m.rate*100)}%</b></div>`).join('')}</div>`);
+      <span class="bst" style="background:#E5E2DA"><i style="width:${Math.min(100,m.rate*100).toFixed(1)}%;background:#2A5DB0"></i></span><b>${Math.round(m.rate*100)}%</b></div>`).join('')}</div>`);
   /* f 모델별 발주 · 입고 (대) + 오늘까지 납기 · 다음 달 표식 */
   const fm=ms.slice().sort((a,b)=>b.plan-a.plan), fmAll=fm.concat(D.models.filter(m=>m.plan===0&&m.nxQ>0));
   const f=bxP('f','모델별 발주 · 입고 · 납기 도래 · 다음 달','(대)',vz(158,el=>dvCombo(el,{cats:fmAll.map(m=>[lab(m)]),stagger:true,
-      bars:[{n:'발주',c:'#1E8F4E',v:fmAll.map(m=>m.plan)},{n:'입고',c:BXC.yellow,v:fmAll.map(m=>m.got),lab:true}],
-      marks:[{n:'오늘까지 납기',c:'#5EEAD4',v:fmAll.map(m=>m.due)},{n:`다음 달 (${D.nxSt})`,c:'#F59E0B',v:fmAll.map(m=>m.nxQ)}],
+      bars:[{n:'발주',c:'#B9B4A8',v:fmAll.map(m=>m.plan)},{n:'입고',c:BXC.yellow,v:fmAll.map(m=>m.got),lab:true}],
+      marks:[{n:'오늘까지 납기',c:'#15181C',v:fmAll.map(m=>m.due)},{n:`다음 달 (${D.nxSt})`,c:'#C96F22',v:fmAll.map(m=>m.nxQ)}],
       fmt:v=>won(v)+'대',ax:v=>won(v),short:v=>won(v),every:1,maxW:20,tipHead:i=>mName(fmAll[i])+' · '+fmAll[i].v.name}),'모델별 발주와 입고')
-      +bxLeg([['발주',"#1E8F4E"],['입고',BXC.yellow],['오늘까지 납기','#5EEAD4',true],[`다음 달 (${D.nxSt})`,'#F59E0B',true]]));
+      +bxLeg([['발주','#B9B4A8'],['입고',BXC.yellow],['오늘까지 납기','#15181C',true],[`다음 달 (${D.nxSt})`,'#C96F22',true]]));
   /* g 누적 납기 금액 vs 누적 입고 금액 */
-  const g=bxP('g','누적 납기 금액 · 입고 금액','(원)',vz(158,el=>dvLines(el,{labels:days.map(dl),series:[{n:'누적 납기 금액',c:'#8B5CF6',area:true,v:cum(dueA)},{n:'누적 입고 금액',c:'#E9D5FF',area:true,v:upto(cum(rcvA))}],
-      ax:eok,fmt:v=>won(v)+'원',today:D.cur0?tdD-1:null,every:5}),'누적 납기와 입고 금액')+bxLeg([['누적 납기 금액','#8B5CF6'],['누적 입고 금액','#E9D5FF']]));
+  const g=bxP('g','누적 납기 금액 · 입고 금액','(원)',vz(158,el=>dvLines(el,{labels:days.map(dl),series:[{n:'누적 납기 금액',c:'#8C939C',area:true,v:cum(dueA)},{n:'누적 입고 금액',c:'#2A5DB0',area:true,v:upto(cum(rcvA))}],
+      ax:eok,fmt:v=>won(v)+'원',today:D.cur0?tdD-1:null,every:5}),'누적 납기와 입고 금액')+bxLeg([['누적 납기 금액','#8C939C'],['누적 입고 금액','#2A5DB0']]));
   /* h 일별 입고 · 납기 대수 (평균선) */
   const av=a=>{ const n=a.filter(v=>v>0); return n.length?Math.round(n.reduce((x,v)=>x+v,0)/n.length*10)/10:0; };
   const h=`<section class="bp" style="grid-area:h"><h3>일별 입고 대수<span>빨간 선 = 입고일 평균 ${av(rcvQ)}대</span></h3>
-      ${vz(56,el=>dvLines(el,{labels:days.map(dl),series:[{n:'입고 대수',c:'#F59E0B',v:upto(rcvQ),w:1.5}],ref:{v:av(rcvQ),c:'#E5303B',n:'입고일 평균',lab:String(av(rcvQ))},ax:v=>won(v),fmt:v=>won(v)+'대',ticks:2,every:7}),'일별 입고 대수')}
+      ${vz(56,el=>dvLines(el,{labels:days.map(dl),series:[{n:'입고 대수',c:'#2A5DB0',v:upto(rcvQ),w:1.5}],ref:{v:av(rcvQ),c:'#15181C',n:'입고일 평균',lab:String(av(rcvQ))},ax:v=>won(v),fmt:v=>won(v)+'대',ticks:2,every:7}),'일별 입고 대수')}
       <h3 style="margin-top:6px">일별 납기 대수<span>빨간 선 = 납기일 평균 ${av(dueQ)}대</span></h3>
-      ${vz(56,el=>dvLines(el,{labels:days.map(dl),series:[{n:'납기 대수',c:'#F59E0B',v:dueQ,w:1.5}],ref:{v:av(dueQ),c:'#E5303B',n:'납기일 평균',lab:String(av(dueQ))},ax:v=>won(v),fmt:v=>won(v)+'대',ticks:2,every:7,today:D.cur0?tdD-1:null}),'일별 납기 대수')}</section>`;
+      ${vz(56,el=>dvLines(el,{labels:days.map(dl),series:[{n:'납기 대수',c:'#8C939C',v:dueQ,w:1.5}],ref:{v:av(dueQ),c:'#15181C',n:'납기일 평균',lab:String(av(dueQ))},ax:v=>won(v),fmt:v=>won(v)+'대',ticks:2,every:7,today:D.cur0?tdD-1:null}),'일별 납기 대수')}</section>`;
   return kpis+`<div class="bxg">${a1}${b1}${c1}${d1}${e1}${a2}${b2}${c2}${d2}${e2}${a3}${b3}${c3}${d3}${e3}${a4}${f}${g}${h}</div>`;
 }
 
