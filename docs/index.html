@@ -6,60 +6,91 @@
 <meta name="robots" content="noindex,nofollow">
 <title>TC TECH 고소차 프레임 통합 관리</title>
 <style>
-  :root{--ink:#0B1622;--paper:#F7F8FA;--rule:#D6DBE0;--muted:#64748B;--accent:#17456B;--bad:#A3182B;
-        --font:"Pretendard Variable","Pretendard",-apple-system,"Malgun Gothic","맑은 고딕",sans-serif}
+  /* 콘셉트: 「도면 표제란」 — 먹색 왼쪽 메뉴 · 안전 노랑 표시 · 따뜻한 도면지 바탕 */
+  :root{--ink:#15181C;--ink2:#22272D;--ink3:#30363D;--paper:#EEECE6;--card:#FBFAF7;--rule:#D2CEC3;--steel:#6A6E73;--signal:#F2B400;--bad:#B8232B;
+        --font:"Pretendard Variable","Pretendard",-apple-system,"Malgun Gothic","맑은 고딕",sans-serif;--mono:"JetBrains Mono","Roboto Mono",ui-monospace,Consolas,monospace}
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%}
   body{font-family:var(--font);background:var(--paper);color:var(--ink);font-size:13px;-webkit-font-smoothing:antialiased}
   [hidden]{display:none!important}
+  button{font:inherit;cursor:pointer}
 
-  /* 로그인 */
-  #login{min-height:100%;display:grid;place-items:center;background:#111;padding:24px}
-  .lg{width:100%;max-width:360px;background:#1C1C1C;border:1px solid #2E2E2E;border-radius:10px;padding:28px 26px 24px;color:#E6E6E6}
-  .lg h1{font-size:19px;font-weight:700;margin-bottom:4px}
-  .lg p.sub{color:#9A9A9A;font-size:12.5px;margin-bottom:22px}
-  .lg label{display:block;font-size:12px;color:#BDBDBD;margin:12px 0 5px}
-  .lg input{width:100%;height:38px;border-radius:6px;border:1px solid #3A3A3A;background:#111;color:#F2F2F2;padding:0 11px;font:inherit;font-size:14px}
-  .lg input:focus{outline:2px solid #2F8FE8;outline-offset:0;border-color:#2F8FE8}
-  .lg button{width:100%;height:40px;margin-top:20px;border:0;border-radius:6px;background:#2F8FE8;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  /* 로그인 — 왼쪽 표제 · 오른쪽 입력 */
+  #login{min-height:100%;display:grid;place-items:center;padding:24px;background:var(--ink);
+         background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:28px 28px}
+  .lg{width:100%;max-width:400px;background:var(--card);border-top:6px solid var(--signal);padding:30px 30px 26px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  .lg .code{font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--steel)}
+  .lg h1{font-size:22px;font-weight:800;letter-spacing:-.6px;line-height:1.25;margin:6px 0 4px}
+  .lg p.sub{color:var(--steel);font-size:12.5px;margin-bottom:22px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
+  .lg label{display:block;font-size:12px;font-weight:700;margin:14px 0 6px}
+  .lg input{width:100%;height:40px;border:1px solid #B9B4A8;border-radius:0;background:#fff;padding:0 12px;font:inherit;font-size:14px}
+  .lg input:focus{outline:2px solid var(--signal);outline-offset:0;border-color:var(--ink)}
+  .lg button{width:100%;height:44px;margin-top:22px;border:0;background:var(--ink);color:#fff;font-size:14px;font-weight:700;letter-spacing:1px}
+  .lg button::after{content:" →";color:var(--signal)}
+  .lg button:hover{background:var(--ink3)}
   .lg button:disabled{opacity:.6;cursor:default}
-  .lg .err{min-height:18px;margin-top:12px;color:#FF8A8A;font-size:12.5px}
+  .lg .err{min-height:18px;margin-top:12px;color:var(--bad);font-size:12.5px}
 
-  /* 프레임 — 위쪽 큰 메뉴 + 하위 메뉴 (한눈에 보는 통합 관리) */
-  #app{height:100%;display:grid;grid-template-rows:auto 1fr}
-  .top{background:#fff;border-bottom:1px solid var(--rule);padding:10px 20px 0}
-  .top .row1{display:flex;align-items:flex-end;gap:14px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
-  .top .eyebrow{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.2px}
-  .top h1{font-size:19px;font-weight:700;letter-spacing:-.3px}
-  .top .meta{font-size:12px;color:var(--muted);margin-top:2px}
-  .top .meta b{color:var(--ink);font-weight:600}
-  .top .right{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
-  .top .right b{color:var(--ink)}
-  .top button.lo{height:28px;padding:0 12px;border-radius:5px;border:1px solid var(--rule);background:#fff;font:inherit;font-size:12px;cursor:pointer}
-  .top button.lo:hover{background:#F1F4F7}
-  .tabs{display:flex;gap:2px;overflow-x:auto}
-  .tabs button{border:0;background:none;font:inherit;cursor:pointer;white-space:nowrap;color:#5B6875}
-  .tabs.main button{font-size:14px;padding:11px 16px 10px;border-bottom:2px solid transparent;position:relative}
-  .tabs.main button+button::before{content:"";position:absolute;left:-1px;top:14px;bottom:14px;width:1px;background:var(--rule)}
-  .tabs.main button[aria-selected="true"]{color:var(--ink);font-weight:700;border-bottom-color:var(--accent)}
-  .tabs.main button.later{color:#A3ADB8}
-  .tabs.sub{padding:7px 0 8px;border-top:1px solid #EEF1F4;gap:4px}
-  .tabs.sub button{font-size:12.5px;padding:4px 11px;border-radius:5px}
-  .tabs.sub button[aria-selected="true"]{background:#E9EEF3;color:var(--ink);font-weight:600}
-  .tabs.sub button.later{color:#A3ADB8}
-  .tabs button:hover{color:var(--ink)}
+  /* 앱 — 왼쪽 먹색 메뉴 + 오른쪽 표제란 + 화면 */
+  #app{height:100%;display:grid;grid-template-columns:232px 1fr}
+  .side{background:var(--ink);color:#C9CDD2;display:flex;flex-direction:column;min-height:0}
+  .brand{padding:18px 18px 16px;border-bottom:1px solid var(--ink3)}
+  .brand .co{font-family:var(--mono);font-size:11px;letter-spacing:2.5px;color:var(--signal);font-weight:700}
+  .brand .nm{font-size:17px;font-weight:800;color:#fff;letter-spacing:-.4px;line-height:1.25;margin-top:6px}
+  .brand .for{font-size:11px;color:#80868D;margin-top:4px}
+  nav.menu{flex:1;overflow:auto;padding:10px 0 14px}
+  .grp{margin-top:10px}
+  .grp .gh{display:flex;align-items:center;gap:8px;padding:6px 18px 4px;font-size:11px;color:#80868D;letter-spacing:.5px}
+  .grp .gh i{font-style:normal;font-family:var(--mono);font-size:10px;color:#5C636B}
+  .grp .gh::after{content:"";flex:1;height:1px;background:var(--ink3)}
+  .menu button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:#D5D8DC;text-align:left;padding:8px 18px 8px 26px;font-size:13.5px;border-left:3px solid transparent}
+  .menu button:hover{background:var(--ink2);color:#fff}
+  .menu button[aria-current="page"]{background:var(--ink2);color:#fff;font-weight:700;border-left-color:var(--signal)}
+  .menu button.later{color:#656C74}
+  .menu button .tag{margin-left:auto;font-family:var(--mono);font-size:10px;color:#656C74;border:1px solid var(--ink3);padding:0 5px}
+  .side .foot{border-top:1px solid var(--ink3);padding:12px 18px 14px;font-size:11.5px;color:#9BA1A8;line-height:1.6}
+  .side .foot b{color:#fff;font-weight:700}
+  .side .foot .warn{color:#FF9A9F;font-weight:700}
+  .side .foot .row{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+  .side button.lo{height:26px;padding:0 10px;border:1px solid var(--ink3);background:none;color:#C9CDD2;font-size:11.5px}
+  .side button.lo:hover{border-color:var(--signal);color:#fff}
+  .main{display:grid;grid-template-rows:auto 1fr;min-width:0;min-height:0}
+  /* 표제란 — 도면 오른쪽 아래 칸처럼 칸을 나눠 기준 정보를 보여 줌 */
+  .tb{display:flex;align-items:stretch;background:var(--card);border-bottom:2px solid var(--ink);min-height:52px}
+  .tb .crumb{display:flex;flex-direction:column;justify-content:center;padding:6px 22px;min-width:0}
+  .tb .crumb small{font-size:11px;color:var(--steel)}
+  .tb .crumb b{font-size:17px;font-weight:800;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tb .cells{margin-left:auto;display:flex}
+  .tb .cell{border-left:1px solid var(--rule);padding:7px 16px;display:flex;flex-direction:column;justify-content:center;min-width:96px}
+  .tb .cell small{font-size:10.5px;color:var(--steel);letter-spacing:.3px}
+  .tb .cell b{font-family:var(--mono);font-size:13px;font-weight:700;white-space:nowrap}
+  .tb .cell.bad b{color:var(--bad)}
   .body{position:relative;min-height:0;background:var(--paper)}
   .body iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-  .ph{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--muted);gap:6px}
-  .ph b{font-size:16px;color:var(--ink)}
+  .ph{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--steel);gap:8px}
+  .ph b{font-size:17px;color:var(--ink)}
+  .ph .code{font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--signal);background:var(--ink);padding:3px 8px;justify-self:center}
+
+  @media (max-width:900px){
+    #app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+    .side{flex-direction:row;flex-wrap:wrap}
+    .brand{border:0;padding:10px 14px}.brand .for{display:none}
+    nav.menu{order:3;flex-basis:100%;display:flex;overflow-x:auto;padding:0}
+    .grp{margin:0;display:flex}.grp .gh{display:none}
+    .menu button{white-space:nowrap;padding:8px 12px;border-left:0;border-bottom:3px solid transparent}
+    .menu button[aria-current="page"]{border-bottom-color:var(--signal)}
+    .side .foot{border:0;margin-left:auto;padding:10px 14px}
+    .tb .cells .cell:nth-child(n+2){display:none}
+  }
 </style>
 </head>
 <body>
 
 <section id="login" hidden>
   <form class="lg" id="lgForm" autocomplete="on">
-    <h1>TC TECH 고소차 프레임 통합 관리</h1>
-    <p class="sub">관리자 로그인</p>
+    <div class="code">TC TECH · AWP FRAME</div>
+    <h1>고소차 프레임<br>통합 관리</h1>
+    <p class="sub">구매 · 생산 · 출하 · 업체 마감 — 관리자 로그인</p>
     <label for="lgEmail">아이디</label>
     <input id="lgEmail" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required>
     <label for="lgPw">비밀번호</label>
@@ -70,19 +101,18 @@
 </section>
 
 <section id="app" hidden>
-  <header class="top">
-    <div class="row1">
-      <div>
-        <div class="eyebrow">TEREX GENIE 고소차 프레임 · 공정현황 기준</div>
-        <h1>TC TECH 고소차 프레임 통합 관리</h1>
-        <div class="meta" id="last">공정현황 불러오는 중…</div>
-      </div>
-      <div class="right"><span id="who"></span><button class="lo" id="logout" type="button">로그아웃</button></div>
-    </div>
-    <nav class="tabs main" id="tabs" role="tablist" aria-label="메뉴"></nav>
-    <nav class="tabs sub" id="subtabs" role="tablist" aria-label="하위 메뉴"></nav>
-  </header>
-  <div class="body" id="body"></div>
+  <aside class="side">
+    <div class="brand"><div class="co">TC TECH</div><div class="nm">고소차 프레임<br>통합 관리</div><div class="for">TEREX GENIE 납품 · 공정현황 기준</div></div>
+    <nav class="menu" id="menu" aria-label="메뉴"></nav>
+    <div class="foot"><div id="who"></div><div class="row"><span id="ver">v0.6</span><button class="lo" id="logout" type="button">로그아웃</button></div></div>
+  </aside>
+  <div class="main">
+    <header class="tb">
+      <div class="crumb"><small id="crumbG"></small><b id="crumbS"></b></div>
+      <div class="cells" id="last"><div class="cell"><small>공정현황</small><b>불러오는 중…</b></div></div>
+    </header>
+    <div class="body" id="body"></div>
+  </div>
 </section>
 
 <script src="vendor/supabase.js"></script>
@@ -93,13 +123,13 @@
   const sb = TCA.sb;
   /* 메뉴 — 큰 메뉴(그룹) › 하위 메뉴. page 가 있는 것만 열림, 나머지는 개발 단계 안내 */
   const GROUPS = [
-    { id: 'dash',  name: '대시보드', subs: [{ id: 'dash', name: '대시보드', page: 'dash.html' }] },
-    { id: 'buy',   name: '구매관리', subs: [{ id: 'buy', name: '절단품 발주 · 입고 · 마감', page: 'purchase.html' }] },
-    { id: 'prod',  name: '생산관리', subs: [{ id: 'weld', name: '가접 · 용접', page: 'process.html?v=weld' }, { id: 'paint', name: '도장', page: 'process.html?v=paint' },
-                                           { id: 'pack', name: '포장 (보류)', note: '공정현황 엑셀에 포장 칸이 생기면 열립니다.' }] },
-    { id: 'ship',  name: '출하관리', subs: [{ id: 'ship', name: '출하 현황', page: 'process.html?v=ship' }] },
-    { id: 'close', name: '업체 마감', subs: [{ id: 'close', name: '업체별 월 마감', stage: 4 }] },
-    { id: 'set',   name: '설정',     subs: [{ id: 'upload', name: '자료 올리기', page: 'upload.html' }, { id: 'account', name: '계정 · 비밀번호', stage: 6 }] }
+    { id: 'dash',  code: '00', name: '현황',     subs: [{ id: 'dash', name: '대시보드', page: 'dash.html' }] },
+    { id: 'buy',   code: '01', name: '구매관리', subs: [{ id: 'buy', name: '절단품 발주 · 입고 · 마감', page: 'purchase.html' }] },
+    { id: 'prod',  code: '02', name: '생산관리', subs: [{ id: 'weld', name: '가접 · 용접', page: 'process.html?v=weld' }, { id: 'paint', name: '도장', page: 'process.html?v=paint' },
+                                           { id: 'pack', name: '포장', tag: '보류', note: '공정현황 엑셀에 포장 칸이 생기면 열립니다.' }] },
+    { id: 'ship',  code: '03', name: '출하관리', subs: [{ id: 'ship', name: '출하 현황', page: 'process.html?v=ship' }] },
+    { id: 'close', code: '04', name: '업체 마감', subs: [{ id: 'close', name: '업체별 월 마감', stage: 4 }] },
+    { id: 'set',   code: '05', name: '설정',     subs: [{ id: 'upload', name: '자료 올리기', page: 'upload.html' }, { id: 'account', name: '계정 · 비밀번호', stage: 6 }] }
   ];
   const SUB = {}; GROUPS.forEach(g => g.subs.forEach(s => { s.group = g.id; SUB[s.id] = s; }));
   const $ = id => document.getElementById(id);
@@ -113,18 +143,20 @@
 
   function show(which) { $('login').hidden = which !== 'login'; $('app').hidden = which !== 'app'; }
 
-  function buildTabs() {
-    $('tabs').innerHTML = GROUPS.map(g => '<button type="button" role="tab" data-g="' + g.id + '"' + (g.subs.some(s => s.page) ? '' : ' class="later" title="' + (g.subs[0].stage || '') + '단계에서 열립니다"') + '>' + g.name + '</button>').join('');
+  function buildMenu() {
+    $('menu').innerHTML = GROUPS.map(g => '<div class="grp"><div class="gh"><i>' + g.code + '</i>' + g.name + '</div>' +
+      g.subs.map(s => '<button type="button" data-s="' + s.id + '"' + (s.page ? '' : ' class="later"') + '>' + s.name +
+        (s.page ? '' : '<span class="tag">' + (s.tag || s.stage + '단계') + '</span>') + '</button>').join('') + '</div>').join('');
   }
-  $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = GROUPS.find(x => x.id === b.dataset.g); openSheet(localStorage.getItem('tca-sub-' + g.id) || g.subs[0].id); });
-  $('subtabs').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) openSheet(b.dataset.s); });
+  $('menu').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) openSheet(b.dataset.s); });
 
   function openSheet(id, opt) {
     const s = SUB[id] || SUB.dash, g = GROUPS.find(x => x.id === s.group);
-    current = s.id; localStorage.setItem('tca-sheet', s.id); localStorage.setItem('tca-sub-' + g.id, s.id);
+    current = s.id; localStorage.setItem('tca-sheet', s.id);
     if (location.hash !== '#' + g.id + '/' + s.id) history.replaceState(null, '', '#' + g.id + '/' + s.id);
-    document.querySelectorAll('#tabs [data-g]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.g === g.id)));
-    $('subtabs').innerHTML = g.subs.map(x => '<button type="button" role="tab" data-s="' + x.id + '" aria-selected="' + (x.id === s.id) + '"' + (x.page ? '' : ' class="later"') + '>' + x.name + '</button>').join('');
+    document.querySelectorAll('#menu [data-s]').forEach(b => { if (b.dataset.s === s.id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $('crumbG').textContent = g.code + ' · ' + g.name; $('crumbS').textContent = s.name;
+    document.title = s.name + ' — TC TECH 고소차 프레임 통합 관리';
     const body = $('body');
     Object.values(frames).forEach(f => f.hidden = true);
     const old = body.querySelector('.ph'); if (old) old.remove();
@@ -136,7 +168,7 @@
       frames[s.id].hidden = false;
     } else {
       const ph = document.createElement('div'); ph.className = 'ph';
-      ph.innerHTML = '<b>' + s.name + '</b><span>' + (s.note || '개발 ' + s.stage + '단계에서 열립니다.') + '</span>';
+      ph.innerHTML = '<span class="code">' + (s.tag ? '보류' : 'STAGE ' + s.stage) + '</span><b>' + s.name + '</b><span>' + (s.note || '개발 ' + s.stage + '단계에서 열립니다.') + '</span>';
       body.appendChild(ph);
     }
   }
@@ -157,7 +189,7 @@
       show('login'); $('lgErr').textContent = '관리자 권한이 없는 계정입니다. 관리자에게 권한을 요청하세요.'; return;
     }
     $('who').innerHTML = '<b>' + (me.profile.name || toId(me.user.email)).replace(/[<>&]/g, '') + '</b> · 관리자';
-    show('app'); buildTabs(); openSheet((location.hash.split('/')[1]) || localStorage.getItem('tca-sheet') || 'dash'); lastUpload();
+    show('app'); buildMenu(); openSheet((location.hash.split('/')[1]) || localStorage.getItem('tca-sheet') || 'dash'); lastUpload();
   }
 
   $('lgForm').addEventListener('submit', async e => {
@@ -177,16 +209,18 @@
     show('login');
   });
 
-  /* 마지막 반영 (INT-000) — 공정현황을 근무일 2일 이상 안 올리면 빨간색 */
+  /* 표제란 (INT-000) — 공정현황 판 · 올림 시각 · 근무일 2일 이상 안 올리면 빨간색 */
   async function lastUpload() {
+    const cell = (l, v, bad) => '<div class="cell' + (bad ? ' bad' : '') + '"><small>' + l + '</small><b>' + v + '</b></div>';
     try {
       const { data } = await sb.from('pj_uploads').select('base_date,uploaded_at').order('id', { ascending: false }).limit(1);
       const r = data && data[0], el = $('last');
-      if (!r) { el.textContent = '공정현황 아직 없음 — 설정 › 자료 올리기'; return; }
+      if (!r) { el.innerHTML = cell('공정현황', '없음 — 설정 › 자료 올리기', true); return; }
       const at = new Date(r.uploaded_at), today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
       let n = 0, dd = r.base_date; while (dd < today) { dd = new Date(Date.parse(dd) + 864e5).toISOString().slice(0, 10); const w = new Date(dd).getUTCDay(); if (w && w !== 6) n++; }
-      el.innerHTML = '공정현황 <b>' + (+r.base_date.slice(5, 7)) + '/' + (+r.base_date.slice(8)) + ' 판</b> · 올림 ' + at.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) +
-        (n >= 2 ? ' · <b style="color:#A3182B">근무일 ' + n + '일째 새 파일 없음</b>' : '');
+      el.innerHTML = cell('공정현황 판', (+r.base_date.slice(5, 7)) + '/' + (+r.base_date.slice(8)) + ' 판') +
+        cell('올린 시각', (k => (+k.slice(5, 7)) + '/' + (+k.slice(8, 10)) + ' ' + k.slice(11, 16))(new Date(at.getTime() + 9 * 3600e3).toISOString())) +
+        cell('새 파일', n >= 2 ? '근무일 ' + n + '일째 없음' : '정상', n >= 2);
     } catch (e) {}
   }
   /* 자료 올리기에서 반영하면 공정 탭을 새로 읽는다 */

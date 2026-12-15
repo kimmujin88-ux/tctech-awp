@@ -207,7 +207,7 @@
       return cs.some(c => c.a || c.p) ? '<tr><td><b>' + esc(s.name) + '</b></td>' + cs.map((c, i) => cell(c, D[i])).join('') + '</tr>' : ''; }).join('');
     $('secWeek').innerHTML = '<h2>출하 달력 <small>' + PJ.md(D[0]) + ' ~ ' + PJ.md(D[6]) + ' · 지난 날 = <b>실적</b> / 계획 · 앞으로 = 계획 대수 · 백쉽 · 폐기 제외</small>' +
       '<span class="r"><button class="btn" type="button" data-wk="-7">◀ 이전 주</button> <button class="btn" type="button" data-wk="0">이번 주</button> <button class="btn" type="button" data-wk="7">다음 주 ▶</button></span></h2>' +
-      '<div class="scroll"><table class="t"><thead><tr><th>모델</th>' + D.map((dd, i) => '<th style="' + (off(dd) ? 'color:#9AA5B1;' : '') + (dd === BASE ? 'background:#DCE8F3' : '') + '">' + PJ.md(dd) + ' (' + DOW[i] + ')' + (HS.has(dd) ? ' 휴일' : '') + '</th>').join('') + '</tr></thead><tbody>' +
+      '<div class="scroll"><table class="t"><thead><tr><th>모델</th>' + D.map((dd, i) => '<th style="' + (off(dd) ? 'color:#9AA5B1;' : '') + (dd === BASE ? 'background:#FFF1C2' : '') + '">' + PJ.md(dd) + ' (' + DOW[i] + ')' + (HS.has(dd) ? ' 휴일' : '') + '</th>').join('') + '</tr></thead><tbody>' +
       (rows || '<tr><td colspan="8" class="empty">이 주에는 출하 계획 · 실적이 없습니다.</td></tr>') +
       (rows && S.length > 1 ? '<tr class="sum"><td>합계</td>' + tot.map((c, i) => cell(c, D[i])).join('') + '</tr>' : '') + '</tbody></table></div>';
   }
@@ -238,7 +238,7 @@
     const val = (name, m) => { if (m === LIVE_M) return pick(liveStats[name]); const c = closeOf(m); return pick(c && c.stats && c.stats[name]); };
     const names = []; LIVE.sheets.forEach(s => names.push(s.name)); CLOSE.forEach(c => Object.keys(c.stats || {}).forEach(n => { if (!names.includes(n)) names.push(n); }));
     const S = names.filter(n => !ui.sheet || ui.sheet === n), tot = M.map(() => null);
-    const cell = (v, m) => '<td class="n' + (m === ui.m ? '" style="background:#EEF4FA' : '') + '">' + (v == null ? '<span style="color:#C0C8D0">—</span>' : v) + '</td>';
+    const cell = (v, m) => '<td class="n' + (m === ui.m ? '" style="background:#FFF1C2' : '') + '">' + (v == null ? '<span style="color:#C0C8D0">—</span>' : v) + '</td>';
     const rows = S.map(n => { let sum = 0; const cs = M.map((m, i) => { const v = val(n, m); if (v != null) { sum += v; tot[i] = (tot[i] || 0) + v; } return cell(v, m); }).join('');
       return '<tr><td><b>' + esc(n) + '</b></td>' + cs + '<td class="n"><b>' + sum + '</b></td></tr>'; }).join('');
     const missing = M.filter(m => m < LIVE_M && !closeOf(m));

@@ -7,35 +7,79 @@
 <title>대시보드 — TC TECH 고소차 프레임 통합 관리</title>
 <link rel="stylesheet" href="css/app.css">
 <style>
-  .note-bar{background:#E6F2EC;color:#0F4D38;border-radius:6px;padding:9px 14px;margin-bottom:12px;font-size:12.5px}
-  .note-bar.warn{background:#FFF3DC;color:#7A3F08}
-  .kpis{display:grid;grid-template-columns:repeat(5,1fr);background:#fff;border:1px solid var(--rule);border-radius:6px;margin-bottom:12px}
-  .kpi{padding:14px 16px;border-left:1px solid var(--rule);min-width:0}
-  .kpi:first-child{border-left:0}
-  .kpi .l{font-size:12px;color:var(--steel);margin-bottom:6px}
-  .kpi .v{font-family:var(--font-n);font-size:26px;font-weight:600;letter-spacing:-.5px}
-  .kpi .v small{font-size:12px;color:var(--steel);font-weight:400;margin-left:3px}
-  .kpi .s{font-size:11.5px;color:var(--steel);margin-top:6px;line-height:1.55}
-  .kpi a{color:inherit}
-  .bar1{height:8px;border-radius:4px;background:#E8ECF0;overflow:hidden;margin-top:8px}
-  .bar1 i{display:block;height:100%;border-radius:4px}
-  .pb{display:flex;align-items:center;gap:8px}
-  .pb .bar1{flex:1;margin:0;height:7px}
-  .pb span{font-family:var(--font-n);font-size:11.5px;min-width:76px;text-align:right}
-  .cols{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;align-items:start}
-  .wk .day{display:flex;justify-content:space-between;background:var(--panel);padding:6px 10px;font-weight:600;border-top:1px solid var(--rule)}
-  .wk .day.today{box-shadow:inset 3px 0 0 var(--accent)}
-  .wk .day.off{color:#9AA5B1;font-weight:400}
-  .wk .it{display:flex;justify-content:space-between;gap:8px;padding:5px 10px 5px 22px;font-size:12px}
-  .wk .none{padding:5px 22px;color:var(--steel);font-size:12px}
-  .todo li{list-style:none;display:flex;justify-content:space-between;gap:10px;padding:7px 2px;border-bottom:1px solid #EEF1F4;font-size:12.5px}
-  .todo li:last-child{border-bottom:0}
-  .todo b{font-family:var(--font-n)}
-  .go{color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-  .leg{display:flex;gap:14px;justify-content:center;font-size:12px;color:#334155;margin-top:4px}
-  .leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  .warnline{background:#FCEFD2;color:#6B3D00;border-left:4px solid var(--signal);padding:8px 12px;margin:-4px 0 14px;font-size:12.5px}
+
+  /* ① 공정 흐름 라인 — 입고 → 가접 → 용접 → 도장 → 출하, 사이 화살표 위에 쌓인 물량 */
+  .flow{display:grid;grid-template-columns:1fr 92px 1fr 92px 1fr 92px 1fr 92px 1fr;align-items:stretch;margin-bottom:14px}
+  .st{background:var(--card);border:1px solid var(--rule);border-top:4px solid var(--c,var(--ink));padding:10px 14px 12px;min-width:0;display:flex;flex-direction:column}
+  .st .hd{display:flex;align-items:baseline;gap:8px;font-weight:800;font-size:13.5px}
+  .st .hd i{font-style:normal;font-family:var(--font-n);font-size:10.5px;color:#fff;background:var(--ink);padding:1px 5px;font-weight:700}
+  .st .hd span{margin-left:auto;font-weight:400;font-size:11px;color:var(--steel)}
+  .st .big{font-family:var(--font-n);font-variant-numeric:tabular-nums;font-size:30px;font-weight:700;letter-spacing:-1px;margin-top:8px;line-height:1}
+  .st .big small{font-size:13px;font-weight:400;color:var(--steel);letter-spacing:0;margin-left:3px}
+  .st .rate{display:flex;align-items:center;gap:8px;margin-top:9px}
+  .st .rate .tr{flex:1;height:6px;background:var(--rule2);position:relative}
+  .st .rate .tr i{position:absolute;left:0;top:0;bottom:0;background:var(--c)}
+  .st .rate b{font-family:var(--font-n);font-size:12.5px;min-width:44px;text-align:right}
+  .st .sub{font-size:11.5px;color:var(--steel);margin-top:8px;line-height:1.6}
+  .st .sub b{font-family:var(--font-n);color:var(--ink)}
+  .st .flags{margin-top:auto;padding-top:8px;display:flex;gap:5px;flex-wrap:wrap}
+  .st .flags .sg{cursor:pointer}
+  .pipe{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 4px;text-align:center}
+  .pipe .ar{width:100%;height:10px;position:relative}
+  .pipe .ar::before{content:"";position:absolute;left:4px;right:10px;top:4px;height:2px;background:var(--ink2)}
+  .pipe .ar::after{content:"";position:absolute;right:2px;top:0;border:5px solid transparent;border-left:9px solid var(--ink2);border-right:0}
+  .pipe b{font-family:var(--font-n);font-size:18px;font-weight:700;line-height:1}
+  .pipe small{font-size:10.5px;color:var(--steel);line-height:1.3}
+  .pipe.go b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--signal);text-decoration-thickness:2px;cursor:pointer}
+
+  .cols{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:14px;align-items:start}
+
+  /* ② 모델 × 공정 달성률 히트맵 (한 색 · 진할수록 높음) */
+  table.hm td.h{text-align:center;font-family:var(--font-n);font-size:12px;padding:5px 6px;min-width:92px;cursor:default}
+  table.hm td.h small{display:block;font-size:10.5px;opacity:.8}
+  table.hm tbody tr:not(.sum):hover td.h{filter:brightness(.97)}
+  .ramp{display:flex;align-items:center;gap:0;font-size:11px;color:var(--steel)}
+  .ramp i{display:inline-block;width:26px;height:10px}
+  .ramp span{margin:0 6px}
+
+  /* ③ 확인할 일 — 번호 달린 지시서 */
+  ol.todo{list-style:none;counter-reset:t}
+  ol.todo li{counter-increment:t;display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px dashed var(--rule);cursor:pointer}
+  ol.todo li:last-child{border-bottom:0}
+  ol.todo li::before{content:counter(t,decimal-leading-zero);font-family:var(--font-n);font-size:11px;color:var(--steel)}
+  ol.todo li:hover{background:#FFF7DA}
+  ol.todo li span{font-size:12.5px}
+  ol.todo li span small{display:block;color:var(--steel);font-size:11px}
+  ol.todo li b{font-family:var(--font-n);font-size:17px;color:var(--bad)}
+  ol.todo li b.mild{color:var(--warn)}
+  .tot{font-family:var(--font-n);font-weight:700;background:var(--bad);color:#fff;padding:0 7px;font-size:12px}
+
+  /* ④ 월별 추이 — 공정별 작은 그래프 3개 */
+  .mult{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .mult h3{font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:6px;margin-bottom:2px}
+  .mult h3 i{width:10px;height:10px;display:inline-block}
+  .mult h3 small{margin-left:auto;font-weight:400;color:var(--steel);font-family:var(--font-n)}
   svg text{font-family:var(--font-n)}
-  @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}}
+  svg .hit{cursor:pointer}
+  svg .hit:hover+rect,svg g:hover rect.bar{filter:brightness(1.12)}
+
+  /* ⑤ 주간 출하 보드 */
+  .wkb{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--rule);border-right:0}
+  .wkb .d{border-right:1px solid var(--rule);min-width:0;background:var(--card)}
+  .wkb .d.off{background:repeating-linear-gradient(135deg,#F2F0EA 0 6px,#EAE7DF 6px 12px)}
+  .wkb .d.today{box-shadow:inset 0 4px 0 var(--signal)}
+  .wkb .dh{display:flex;justify-content:space-between;align-items:baseline;padding:8px 10px 2px;font-weight:800}
+  .wkb .dh small{font-family:var(--font-n);font-weight:400;color:var(--steel);font-size:11px}
+  .wkb .dt{padding:0 10px 6px;font-family:var(--font-n);font-size:22px;font-weight:700;border-bottom:1px solid var(--rule2)}
+  .wkb .dt small{font-size:11px;font-weight:400;color:var(--steel);margin-left:2px}
+  .wkb .dt .sg{font-family:var(--font-k);vertical-align:3px;margin-left:4px}
+  .wkb .it{display:flex;justify-content:space-between;gap:6px;padding:3px 10px;font-size:11.5px}
+  .wkb .it span:last-child{font-family:var(--font-n)}
+  .wkb .none{padding:6px 10px;color:#A3A6A9;font-size:11.5px}
+  .go{color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+
+  @media (max-width:1200px){.flow{grid-template-columns:1fr 1fr}.pipe{display:none}.cols{grid-template-columns:1fr}.mult{grid-template-columns:1fr}.wkb{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
 <body>
@@ -57,7 +101,8 @@
   try {
     [up, CLOSE, purchase] = await Promise.all([PJ.loadLatest(sb, true), PJ.loadClosings(sb).catch(() => []), PJ.loadPurchase(sb).catch(() => null)]);
   } catch (e) { page.innerHTML = '<div class="empty err">불러오기 실패: ' + esc(e.message) + '</div>'; return; }
-  if (!up) { page.innerHTML = '<div class="empty">아직 올린 공정현황이 없습니다.<br><span class="go" data-go="set/upload">설정 › 자료 올리기</span>에서 공정현황 엑셀을 올리세요.</div>'; bindGo(); return; }
+  bindGo();
+  if (!up) { page.innerHTML = '<div class="empty">아직 올린 공정현황이 없습니다.<br><span class="go" data-go="set/upload">설정 › 자료 올리기</span>에서 공정현황 엑셀을 올리세요.</div>'; return; }
 
   const P = up.data, BASE = P.baseDate, M = PJ.ym(BASE), H = P.holidays || [];
   const TODAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -66,7 +111,9 @@
   const all = U.flatMap(x => x.U);
   const cnt = (arr, f) => arr.filter(f).length;
   const pct = (a, b) => b ? Math.round(1000 * a / b) / 10 : 0;
-  const COL = { ga: '#7A8FA6', yj: '#2F5D8A', dj: '#C27A1A', sh: '#0F7A55', buy: '#6B5B95' };
+  const CSS = getComputedStyle(document.documentElement), cv = n => CSS.getPropertyValue(n).trim();
+  const COL = { ga: cv('--c-ga'), yj: cv('--c-yj'), dj: cv('--c-dj'), sh: cv('--c-sh'), buy: cv('--ink2') };
+  const MN = (+M.slice(5)) + '월';
 
   /* 출하 (대수 기준) */
   const shipD = u => { const p = g(u, 'sh', 'p'); return p && p.d ? p.d : (u.ship && u.ship.d) || null; };
@@ -78,22 +125,21 @@
   const paintWait = u => { const a = g(u, 'yj', 'a'); return !!(a && a.d) && !u.hold && ['plan', 'late', 'wait', 'none'].includes(PJ.stage(u, 'dj', BASE).s); };
   const erpMiss = u => { const a = g(u, 'yj', 'a'); if (!a || !a.d) return false; const am = PJ.ym(a.d); return (am === M || am === PJ.addMonths(M, -1)) && !(u.erpYj && u.erpYj.m); };
 
-  /* 구매 — 이번 달 절단품 입고 금액 · 납기 지난 미입고 (발주 단가표별 납기 순 배분, 구매 탭과 같은 방식의 근사) */
+  /* 구매 — 이번 달 절단품 입고 금액 · 납기 지난 미입고 */
   function buyStats() {
     if (!purchase) return null;
     const { ORDERS = [], RECEIPTS = [] } = purchase;
-    const amt = RECEIPTS.filter(r => PJ.ym(r.date) === M).reduce((a, r) => a + (Number(r.ap) || 0), 0);
-    const qty = RECEIPTS.filter(r => PJ.ym(r.date) === M).reduce((a, r) => a + (Number(r.qty) || 0), 0);
+    const inM = RECEIPTS.filter(r => PJ.ym(r.date) === M);
+    const amt = inM.reduce((a, r) => a + (Number(r.ap) || 0), 0), qty = inM.reduce((a, r) => a + (Number(r.qty) || 0), 0);
     const got = new Map(); RECEIPTS.forEach(r => { if (r.ord != null) got.set(r.ord, (got.get(r.ord) || 0) + (Number(r.qty) || 0)); });
-    const live = ORDERS.filter(o => o.st !== '취소');
     let late = 0, lateQty = 0, open = 0, openQty = 0;
-    live.forEach(o => { const rem = (Number(o.qty) || 0) - (got.get(o.id) || 0); if (rem <= 0) return; open++; openQty += rem; if (o.due && o.due < TODAY) { late++; lateQty += rem; } });
-    return { amt, qty, late, lateQty, open, openQty, n: RECEIPTS.filter(r => PJ.ym(r.date) === M).length };
+    ORDERS.filter(o => o.st !== '취소').forEach(o => { const rem = (Number(o.qty) || 0) - (got.get(o.id) || 0); if (rem <= 0) return; open++; openQty += rem; if (o.due && o.due < TODAY) { late++; lateQty += rem; } });
+    return { amt, qty, late, lateQty, open, openQty, n: inM.length };
   }
   const B = buyStats();
 
-  /* ---------- 숫자 ---------- */
   const T = {
+    gaP: cnt(all, u => PJ.planIn(u, 'ga', M)), gaA: cnt(all, u => PJ.actIn(u, 'ga', M)),
     yjP: cnt(all, u => PJ.planIn(u, 'yj', M)), yjA: cnt(all, u => PJ.actIn(u, 'yj', M)),
     djP: cnt(all, u => PJ.planIn(u, 'dj', M)), djA: cnt(all, u => PJ.actIn(u, 'dj', M)),
     shP: cnt(all, u => PJ.planIn(u, 'sh', M)), shA: cnt(all, u => PJ.actIn(u, 'sh', M)),
@@ -104,95 +150,116 @@
   };
   const stale = PJ.workdays(BASE, TODAY, H);
 
-  const bar = (v, color) => '<div class="bar1"><i style="width:' + Math.min(100, v) + '%;background:' + color + '"></i></div>';
-  const kpi = (label, v, unit, sub, p, color) => '<div class="kpi"><div class="l">' + label + '</div><div class="v">' + v + '<small>' + unit + '</small></div>' + (p != null ? bar(p, color) : '') + '<div class="s">' + sub + '</div></div>';
+  /* ---------- 머리 ---------- */
+  let html = '<div class="bar"><h1>현황판 · ' + PJ.ymLabel(M) + '</h1><span class="meta">기준일 <b class="num">' + PJ.md(BASE) + '</b> · ' + esc(up.file_name) + ' · 월 마감 판 ' + CLOSE.length + '개월</span></div>' +
+    (stale >= 2 ? '<div class="warnline">공정현황 새 파일이 근무일 <b>' + stale + '일째</b> 없습니다 — 숫자가 ' + PJ.md(BASE) + ' 기준입니다. <span class="go" data-go="set/upload">자료 올리기</span></div>' : '');
 
-  let html = '<div class="note-bar' + (stale >= 2 ? ' warn' : '') + '">최신 공정현황 반영 · ' + esc(up.file_name) + ' (기준일 ' + PJ.md(BASE) + ' · 올림 ' +
-    new Date(up.uploaded_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ')' +
-    (stale >= 2 ? ' · <b>근무일 ' + stale + '일째 새 파일 없음</b> — <span class="go" data-go="set/upload">자료 올리기</span>' : '') + ' · 월 마감 판 ' + CLOSE.length + '개월</div>';
-
-  html += '<div class="kpis">' +
-    kpi('절단품 입고 · ' + (+M.slice(5)) + '월', B ? nf(Math.round(B.amt / 1e4)) : '—', '만원',
-      B ? nf(B.qty) + '세트 · ' + B.n + '건<br>입고 대기 발주 ' + B.open + '건 · <span class="' + (B.late ? 'k-late' : '') + '">납기 지남 ' + B.late + '건</span>' : '구매 원장을 불러오지 못했습니다') +
-    kpi('용접 달성률 · ' + (+M.slice(5)) + '월', pct(T.yjA, T.yjP).toFixed(1), '%', nf(T.yjA) + ' / ' + nf(T.yjP) + '대 · ERP 등록 ' + nf(T.erp) + '대<br><span class="' + (T.lateYj ? 'k-late' : '') + '">지연 ' + T.lateYj + '대</span>', pct(T.yjA, T.yjP), COL.yj) +
-    kpi('도장 달성률 · ' + (+M.slice(5)) + '월', pct(T.djA, T.djP).toFixed(1), '%', nf(T.djA) + ' / ' + nf(T.djP) + '대 · 정산 ' + nf(T.st) + '대<br>도장 대기 ' + T.pw + '대 · <span class="' + (T.lateDj ? 'k-late' : '') + '">지연 ' + T.lateDj + '대</span>', pct(T.djA, T.djP), COL.dj) +
-    kpi('출하 달성률 · ' + (+M.slice(5)) + '월', pct(T.shA, T.shP).toFixed(1), '%', nf(T.shA) + ' / ' + nf(T.shP) + '대 · 대수 과부족 <b class="' + (T.net < 0 ? 'k-late' : 'k-ok') + '">' + (T.net > 0 ? '+' : '') + T.net + '</b><br>패킹완료 재고 ' + T.pk + '대', pct(T.shA, T.shP), COL.sh) +
-    kpi('지연 · 누락', T.long + T.lateYj + T.lateDj + T.erpMiss + (B ? B.late : 0), '건', '용접 지연 ' + T.lateYj + ' · 도장 지연 ' + T.lateDj + ' · 장기 미출하 ' + T.long + '<br>ERP 미등록 ' + T.erpMiss + ' · 납기 지난 발주 ' + (B ? B.late : '—') + ' → 아래 「확인할 일」') +
+  /* ---------- ① 공정 흐름 ---------- */
+  const flag = (n, label, go, chip, cls) => n ? '<span class="sg ' + (cls || 'late') + '" data-go="' + go + '" data-chip="' + (chip || '') + '">' + label + ' ' + n + '</span>' : '';
+  const station = (code, name, c, a, p, unit, sub, flags, go) =>
+    '<div class="st" style="--c:' + c + '"><div class="hd"><i>' + code + '</i>' + name + '<span>' + MN + '</span></div>' +
+    '<div class="big">' + a + '<small>' + unit + '</small></div>' +
+    (p != null ? '<div class="rate"><div class="tr"><i style="width:' + Math.min(100, pct(a, p)) + '%"></i></div><b>' + pct(a, p).toFixed(1) + '%</b></div>' : '') +
+    '<div class="sub">' + sub + '</div><div class="flags">' + flags + '</div></div>';
+  const pipe = (n, label, go, chip) => '<div class="pipe' + (go ? ' go' : '') + '"' + (go ? ' data-go="' + go + '" data-chip="' + (chip || '') + '"' : '') + '><b>' + (n == null ? '' : nf(n)) + '</b><div class="ar"></div><small>' + label + '</small></div>';
+  html += '<div class="flow">' +
+    station('01', '절단품 입고', COL.buy, B ? nf(Math.round(B.amt / 1e4)) : '—', null, '만원', B ? '<b>' + nf(B.qty) + '</b>세트 · <b>' + B.n + '</b>건 입고' : '구매 원장을 불러오지 못했습니다', B ? flag(B.late, '납기 지남', 'buy/buy') : '') +
+    pipe(B ? B.open : null, '입고 대기<br>발주(건)', 'buy/buy') +
+    station('02', '가접', COL.ga, nf(T.gaA), T.gaP, ' / ' + nf(T.gaP) + '대', '실적 / 계획 (대)', '') +
+    pipe(null, '', null) +
+    station('03', '용접', COL.yj, nf(T.yjA), T.yjP, ' / ' + nf(T.yjP) + '대', 'ERP 등록 <b>' + nf(T.erp) + '</b>대', flag(T.lateYj, '지연', 'prod/weld', 'late') + flag(T.erpMiss, 'ERP 미등록', 'prod/weld', 'erp', 'wip')) +
+    pipe(T.pw, '도장 대기<br>(대)', 'prod/paint', 'wait') +
+    station('04', '도장', COL.dj, nf(T.djA), T.djP, ' / ' + nf(T.djP) + '대', '정산 <b>' + nf(T.st) + '</b>대', flag(T.lateDj, '지연', 'prod/paint', 'late')) +
+    pipe(T.pk, '패킹완료<br>재고(대)', 'ship/ship', 'packed') +
+    station('05', '출하', COL.sh, nf(T.shA), T.shP, ' / ' + nf(T.shP) + '대', '대수 과부족 <b class="' + (T.net < 0 ? 'k-late' : 'k-ok') + '">' + (T.net > 0 ? '+' : '') + T.net + '</b> <span title="먼저 나간 호기 − 계획일 지난 미출하">(먼저 나간 − 밀린)</span>', flag(T.long, '60일+ 미출하', 'ship/ship', 'long') + flag(T.hold, '홀딩', 'ship/ship', 'hold', 'hold')) +
     '</div>';
 
-  /* ---------- 모델별 공정 진도 (이번 달 실적 / 계획) ---------- */
-  const pb = (a, p, color) => '<div class="pb">' + bar(pct(a, p), color) + '<span>' + a + '/' + p + (p ? ' · ' + Math.round(100 * a / p) + '%' : '') + '</span></div>';
-  const rowOf = (name, X) => {
+  /* ---------- ② 모델 × 공정 히트맵 ---------- */
+  const RAMP = ['#EEF2F8', '#CBD8EE', '#97B0DC', '#5F86C6', '#2A5DB0'], RCUT = [50, 70, 90, 100];
+  const tone = v => RAMP[RCUT.filter(c => v >= c).length];
+  const hcell = (a, p, k, name) => { if (!p && !a) return '<td class="h" style="color:#A3A6A9">—</td>';
+    const v = p ? 100 * a / p : 100, i = RCUT.filter(c => v >= c).length;
+    return '<td class="h" style="background:' + tone(v) + ';color:' + (i >= 3 ? '#fff' : 'var(--ink)') + '" title="' + esc(name) + ' ' + PJ.STAGE_NAME[k] + ' ' + MN + ' 실적 ' + a + ' / 계획 ' + p + '대">' + a + '/' + p + '<small>' + (p ? Math.round(v) + '%' : '계획 없음') + '</small></td>'; };
+  const rowOf = (name, X, sum) => {
     const c = f => cnt(X, f), net = c(ahead) - c(behind);
     return '<td class="n">' + nf(c(u => PJ.planIn(u, 'sh', M) && !shipped(u))) + '</td>' +
-      ['ga', 'yj', 'dj', 'sh'].map(k => '<td style="min-width:150px">' + pb(c(u => PJ.actIn(u, k, M)), c(u => PJ.planIn(u, k, M)), COL[k]) + '</td>').join('') +
+      ['ga', 'yj', 'dj', 'sh'].map(k => sum ? '<td class="n">' + c(u => PJ.actIn(u, k, M)) + '/' + c(u => PJ.planIn(u, k, M)) + ' · ' + Math.round(pct(c(u => PJ.actIn(u, k, M)), c(u => PJ.planIn(u, k, M)))) + '%</td>' : hcell(c(u => PJ.actIn(u, k, M)), c(u => PJ.planIn(u, k, M)), k, name)).join('') +
       '<td class="n' + (net < 0 ? ' k-late' : net > 0 ? ' k-ok' : '') + '">' + (net > 0 ? '+' : '') + net + '</td><td class="n">' + c(u => packed(u) && !shipped(u)) + '</td>';
   };
-  html += '<div class="card"><h2>모델별 공정 진도 <small>' + PJ.ymLabel(M) + ' · 실적 / 계획 (대) · 백쉽 · 폐기 제외 · 막대 = 달성률</small><span class="r"><span class="go" data-go="prod/weld">생산관리</span> · <span class="go" data-go="ship/ship">출하관리</span></span></h2>' +
-    '<div class="scroll"><table class="t"><thead><tr><th>모델</th><th>이 달 출하<br>남은 계획</th><th>가접</th><th>용접</th><th>도장</th><th>출하</th><th>출하 과부족<br>(대수)</th><th>패킹완료<br>재고</th></tr></thead><tbody>' +
+  const ramp = '<span class="ramp">달성률<span></span>' + RAMP.map((c, i) => '<i style="background:' + c + '" title="' + (i ? RCUT[i - 1] + '%' : '') + (i < 4 ? (i ? '~' : '~') + RCUT[i] + '% 미만' : ' 이상') + '"></i>').join('') + '<span>0 → 100%+</span></span>';
+  html += '<div class="cols"><div class="card"><h2>모델 × 공정 달성률 <small>' + PJ.ymLabel(M) + ' · 실적/계획(대) · 백쉽 · 폐기 제외</small><span class="r">' + ramp + '</span></h2>' +
+    '<div class="scroll"><table class="t hm"><thead><tr><th>모델</th><th>이 달 출하<br>남은 계획</th><th>가접</th><th>용접</th><th>도장</th><th>출하</th><th>출하 과부족<br>(대수)</th><th>패킹완료<br>재고</th></tr></thead><tbody>' +
     U.map(x => '<tr><td><b>' + esc(x.s.name) + '</b></td>' + rowOf(x.s.name, x.U) + '</tr>').join('') +
-    '<tr class="sum"><td>합계</td>' + rowOf('', all) + '</tr></tbody></table></div></div>';
+    '<tr class="sum"><td>합계</td>' + rowOf('합계', all, true) + '</tr></tbody></table></div>' +
+    '<div class="note">칸이 진할수록 계획 대비 많이 함 · 칸에 마우스를 올리면 자세히 · <span class="go" data-go="prod/weld">생산관리</span> · <span class="go" data-go="ship/ship">출하관리</span></div></div>';
 
-  /* ---------- 월별 추이 + 이번 주 출하 ---------- */
-  html += '<div class="cols"><div>' +
-    '<div class="card"><h2>월별 실적 추이 <small>지난달 = 월 마감 판 · ' + (+M.slice(5)) + '월 = ' + PJ.md(BASE) + '까지 · 막대를 누르면 그 달 화면</small></h2><div id="chart"></div>' +
-    '<div class="leg"><span><i style="background:' + COL.yj + '"></i>용접</span><span><i style="background:' + COL.dj + '"></i>도장</span><span><i style="background:' + COL.sh + '"></i>출하</span></div></div>' +
-    '<div class="card"><h2>확인할 일 <small>누르면 해당 화면</small></h2><ul class="todo" id="todo"></ul></div>' +
-    '</div><div class="card wk" id="week"></div></div>';
+  /* ---------- ③ 확인할 일 ---------- */
+  const todo = [
+    [T.long, '출하일에서 60일 넘게 남은 호기', '대수와 별개로 호기 단위 경고', 'ship/ship', 'long', 1],
+    [T.erpMiss, '용접 끝났는데 ERP(용접) 미등록', '이번 달 · 지난달 용접분', 'prod/weld', 'erp', 1],
+    [T.lateYj, '가접 · 용접 지연', '계획일 지남', 'prod/weld', 'late', 1],
+    [T.lateDj, '도장 지연', '계획일 지남', 'prod/paint', 'late', 1],
+    [B ? B.late : 0, '납기 지난 절단품 미입고 발주', B ? nf(B.lateQty) + '세트' : '', 'buy/buy', '', 1],
+    [T.pw, '용접 끝나고 도장 대기', '흐름 확인용', 'prod/paint', 'wait', 0],
+    [T.hold, '홀딩 (미출하)', '흐름 확인용', 'ship/ship', 'hold', 0]
+  ].filter(t => t[0]);
+  const urgent = todo.filter(t => t[5]).reduce((a, t) => a + t[0], 0);
+  html += '<div class="card"><h2>확인할 일 ' + (urgent ? '<span class="tot">' + urgent + '</span>' : '') + '<small>누르면 그 목록으로 이동</small></h2><ol class="todo">' +
+    (todo.length ? todo.map(t => '<li data-go="' + t[3] + '" data-chip="' + t[4] + '"><span>' + t[1] + '<small>' + t[2] + '</small></span><b class="' + (t[5] ? '' : 'mild') + '">' + nf(t[0]) + '</b></li>').join('') : '<li><span>없음</span></li>') +
+    '</ol></div></div>';
+
+  /* ---------- ④ 월별 추이 (공정별 작은 그래프) ---------- */
+  html += '<div class="card"><h2>월별 실적 추이 <small>지난달 = 월 마감 판 · ' + MN + ' = ' + PJ.md(BASE) + '까지 (옅은 막대) · 막대를 누르면 그 달 화면</small></h2><div class="mult" id="mult"></div></div>';
+
+  /* ---------- ⑤ 이번 주 출하 ---------- */
+  html += '<div class="card"><h2 id="wkh">이번 주 출하 계획</h2><div class="wkb" id="week"></div>' +
+    '<div class="note">계획 = 출하(계획) 날짜 기준 대수 · 실적은 공정현황 기준일(' + PJ.md(BASE) + ')까지. 호기 순서와 관계없이 대수로 맞춥니다. · <span class="go" data-go="ship/ship">출하관리</span></div></div>';
   page.innerHTML = html;
 
-  /* 월별 추이 (SVG 막대) */
-  (function chart() {
+  (function mult() {
     const first = CLOSE.length ? CLOSE[0].month : M, months = [];
     for (let m = first < PJ.addMonths(M, -11) ? PJ.addMonths(M, -11) : first; m <= M; m = PJ.addMonths(m, 1)) months.push(m);
     const live = PJ.closeStats(P, M), sum = (stats, k) => stats ? Object.values(stats).reduce((a, o) => a + (o[k] || 0), 0) : null;
     const data = months.map(m => { const st = m === M ? live : (CLOSE.find(c => c.month === m) || {}).stats; return { m, yj: sum(st, 'yj'), dj: sum(st, 'dj'), sh: sum(st, 'sh'), live: m === M }; });
-    const max = Math.max(10, ...data.flatMap(d => [d.yj || 0, d.dj || 0, d.sh || 0]));
-    const W = 860, Hh = 260, L = 36, R = 8, Tp = 18, Bt = 34, cw = (W - L - R) / data.length, bw = Math.min(16, cw / 4.2);
+    const max = Math.max(10, ...data.flatMap(d => [d.yj || 0, d.dj || 0, d.sh || 0]));   // 세 그래프 같은 눈금 — 서로 비교되게
+    const step = max > 400 ? 200 : max > 200 ? 100 : 50;
+    const W = 420, Hh = 170, L = 30, R = 4, Tp = 14, Bt = 20, cw = (W - L - R) / data.length, bw = Math.max(6, Math.min(20, cw * .62));
     const y = v => Tp + (Hh - Tp - Bt) * (1 - v / max);
-    const step = Math.pow(10, Math.floor(Math.log10(max))) / (max / Math.pow(10, Math.floor(Math.log10(max))) > 5 ? 1 : 2);
-    let s = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" width="100%" role="img" aria-label="월별 용접 · 도장 · 출하 실적">';
-    for (let v = 0; v <= max; v += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#E6EAEE"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" font-size="10" text-anchor="end" fill="#8A96A3">' + v + '</text>';
-    data.forEach((d, i) => {
-      const x0 = L + i * cw + (cw - bw * 3 - 4) / 2;
-      ['yj', 'dj', 'sh'].forEach((k, j) => { const v = d[k]; if (v == null) return; const x = x0 + j * (bw + 2);
-        s += '<rect x="' + x + '" y="' + y(v) + '" width="' + bw + '" height="' + (y(0) - y(v)) + '" fill="' + COL[k] + '"' + (d.live ? ' fill-opacity=".55"' : '') + ' rx="1.5"><title>' + PJ.ymLabel(d.m) + ' ' + PJ.STAGE_NAME[k] + ' ' + v + '대</title></rect>';
-        if (cw > 50) s += '<text x="' + (x + bw / 2) + '" y="' + (y(v) - 3) + '" font-size="8.5" text-anchor="middle" fill="#475569">' + v + '</text>'; });
-      s += '<rect x="' + (L + i * cw) + '" y="' + Tp + '" width="' + cw + '" height="' + (Hh - Tp) + '" fill="transparent" style="cursor:pointer" data-go="prod/weld" data-m="' + d.m + '"/>';
-      s += '<text x="' + (L + i * cw + cw / 2) + '" y="' + (Hh - 16) + '" font-size="11" text-anchor="middle" fill="#334155">' + (+d.m.slice(5)) + '월</text>' +
-        (d.live ? '<text x="' + (L + i * cw + cw / 2) + '" y="' + (Hh - 3) + '" font-size="9.5" text-anchor="middle" fill="#8A96A3">진행 중</text>' : (d.yj == null ? '<text x="' + (L + i * cw + cw / 2) + '" y="' + (Hh - 3) + '" font-size="9.5" text-anchor="middle" fill="#C0C8D0">마감 없음</text>' : ''));
-    });
-    $('chart').innerHTML = s + '</svg>';
+    const panel = (k, label) => {
+      const vals = data.filter(d => d[k] != null && !d.live), avg = vals.length ? Math.round(vals.reduce((a, d) => a + d[k], 0) / vals.length) : 0;
+      const top = vals.reduce((b, d) => !b || d[k] > b[k] ? d : b, null), last = vals[vals.length - 1];
+      let s = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" width="100%" role="img" aria-label="월별 ' + label + ' 실적">';
+      for (let v = 0; v <= max; v += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + (v ? '#E7E4DC' : '#2B3036') + '"/><text x="' + (L - 5) + '" y="' + (y(v) + 3.5) + '" font-size="9.5" text-anchor="end" fill="#8A8E93">' + v + '</text>';
+      if (avg) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(avg) + '" y2="' + y(avg) + '" stroke="#15181C" stroke-dasharray="3 3" stroke-width="1"/><text x="' + (L + 3) + '" y="' + (y(avg) - 4) + '" font-size="9" fill="#15181C">평균 ' + avg + '</text>';
+      data.forEach((d, i) => {
+        const v = d[k], cx = L + i * cw + cw / 2;
+        s += '<g data-go="' + (k === 'sh' ? 'ship/ship' : k === 'dj' ? 'prod/paint' : 'prod/weld') + '" data-m="' + d.m + '" class="hit"><title>' + PJ.ymLabel(d.m) + ' ' + label + ' ' + (v == null ? '마감 판 없음' : v + '대' + (d.live ? ' (진행 중)' : '')) + '</title>' +
+          '<rect x="' + (L + i * cw) + '" y="' + Tp + '" width="' + cw + '" height="' + (Hh - Tp) + '" fill="transparent"/>';
+        if (v != null && v > 0) { const r = Math.min(3, bw / 2), x = cx - bw / 2, yy = y(v), h = y(0) - yy;
+          s += '<path class="bar" d="M' + x + ',' + y(0) + 'V' + (yy + r) + 'Q' + x + ',' + yy + ' ' + (x + r) + ',' + yy + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + yy + ' ' + (x + bw) + ',' + (yy + r) + 'V' + y(0) + 'Z" fill="' + COL[k] + '"' + (d.live ? ' fill-opacity=".38" stroke="' + COL[k] + '" stroke-dasharray="2 2"' : '') + '/>';
+          if (d === top || d === last || d.live) s += '<text x="' + cx + '" y="' + (yy - 3) + '" font-size="9.5" font-weight="700" text-anchor="middle" fill="#15181C">' + v + '</text>'; }
+        s += '<text x="' + cx + '" y="' + (Hh - 6) + '" font-size="9.5" text-anchor="middle" fill="' + (v == null ? '#B9B4A8' : '#3A3F45') + '">' + (+d.m.slice(5)) + '</text></g>';
+      });
+      return '<div><h3><i style="background:' + COL[k] + '"></i>' + label + '<small>' + (d => d ? '최고 ' + d[k] + ' (' + (+d.m.slice(5)) + '월)' : '')(top) + '</small></h3>' + s + '</svg></div>';
+    };
+    $('mult').innerHTML = panel('yj', '용접') + panel('dj', '도장') + panel('sh', '출하');
   })();
 
-  /* 확인할 일 */
-  const todo = [
-    [T.long, '출하일에서 60일 넘게 남은 호기', 'ship/ship', 'long'],
-    [T.erpMiss, '용접 끝났는데 ERP(용접) 미등록', 'prod/weld', 'erp'],
-    [T.lateYj, '가접 · 용접 지연 (계획일 지남)', 'prod/weld', 'late'],
-    [T.pw, '용접 끝나고 도장 대기', 'prod/paint', 'wait'],
-    [T.lateDj, '도장 지연', 'prod/paint', 'late'],
-    [B ? B.late : 0, '납기 지난 절단품 미입고 발주' + (B ? ' (' + nf(B.lateQty) + '세트)' : ''), 'buy/buy', ''],
-    [T.hold, '홀딩 (미출하)', 'ship/ship', 'hold']
-  ].filter(t => t[0]);
-  $('todo').innerHTML = todo.length ? todo.map(t => '<li><span class="go" data-go="' + t[2] + '" data-chip="' + t[3] + '">' + t[1] + '</span><b class="' + (t[0] ? 'k-late' : '') + '">' + nf(t[0]) + '</b></li>').join('') : '<li>없음</li>';
-
-  /* 이번 주 출하 계획 (요일별 · 모델별 대수) */
   (function week() {
     const mon = PJ.addDays(TODAY, -((new Date(Date.parse(TODAY + 'T00:00:00Z')).getUTCDay() + 6) % 7));
     const D = [0, 1, 2, 3, 4, 5, 6].map(i => PJ.addDays(mon, i)), DOW = '월화수목금토일', HS = new Set(H);
-    let tp = 0, ta = 0;
-    const body = D.map((d, i) => {
-      const rows = U.map(x => { const p = cnt(x.U, u => shipD(u) === d), a = cnt(x.U, u => (g(u, 'sh', 'a') || {}).d === d); tp += p; ta += a; return { n: x.s.name, p, a }; }).filter(r => r.p || r.a);
-      const off = i >= 5 || HS.has(d), dp = rows.reduce((s, r) => s + r.p, 0), da = rows.reduce((s, r) => s + r.a, 0);
-      return '<div class="day' + (d === TODAY ? ' today' : '') + (off && !rows.length ? ' off' : '') + '"><span>' + DOW[i] + ' (' + PJ.md(d) + ')' + (d === TODAY ? ' <span class="sg ok">오늘</span>' : '') + (HS.has(d) ? ' 휴일' : '') + '</span><span class="num">' + (dp ? '계획 ' + dp + '대' : '') + (d <= BASE && da ? ' · 실적 ' + da : '') + '</span></div>' +
-        (rows.length ? rows.map(r => '<div class="it"><span>' + esc(r.n) + '</span><span class="num">' + (r.p ? r.p + '대' : '') + (d <= BASE ? (r.a ? ' <span class="sg ' + (r.a >= r.p ? 'ok' : 'wip') + '">실적 ' + r.a + '</span>' : (r.p ? ' <span class="sg plan">예정</span>' : '')) : ' <span class="sg plan">예정</span>') + '</span></div>').join('') : '<div class="none">출하 없음</div>');
+    let tp = 0;
+    $('week').innerHTML = D.map((d, i) => {
+      const rows = U.map(x => ({ n: x.s.name, p: cnt(x.U, u => shipD(u) === d), a: cnt(x.U, u => (g(u, 'sh', 'a') || {}).d === d) })).filter(r => r.p || r.a);
+      const dp = rows.reduce((s, r) => s + r.p, 0), da = rows.reduce((s, r) => s + r.a, 0); tp += dp;
+      const off = i >= 5 || HS.has(d), past = d <= BASE;
+      return '<div class="d' + (off ? ' off' : '') + (d === TODAY ? ' today' : '') + '"><div class="dh">' + DOW[i] + (d === TODAY ? ' · 오늘' : HS.has(d) ? ' · 휴일' : '') + '<small>' + PJ.md(d) + '</small></div>' +
+        '<div class="dt">' + dp + '<small>대</small>' + (past && dp ? '<span class="sg ' + (da >= dp ? 'ok' : 'wip') + '">실적 ' + da + '</span>' : '') + '</div>' +
+        (rows.length ? rows.map(r => '<div class="it"><span>' + esc(r.n) + '</span><span>' + r.p + (past && r.p ? ' / ' + r.a : '') + '</span></div>').join('') : '<div class="none">출하 없음</div>') + '</div>';
     }).join('');
-    $('week').innerHTML = '<h2>이번 주 출하 계획 <small>' + PJ.md(D[0]) + ' ~ ' + PJ.md(D[6]) + ' · 계획 ' + tp + '대</small><span class="r"><button class="btn" type="button" data-go="ship/ship">출하관리</button></span></h2>' + body +
-      '<div class="note">계획 = 출하(계획) 날짜 기준 대수 · 실적은 공정현황 기준일(' + PJ.md(BASE) + ')까지. 호기 순서와 관계없이 대수로 맞춥니다.</div>';
+    $('wkh').innerHTML = '이번 주 출하 계획 <small>' + PJ.md(D[0]) + ' ~ ' + PJ.md(D[6]) + ' · 계획 <b class="num">' + tp + '</b>대 · 지난 날짜는 계획 / 실적</small>';
   })();
 
-  bindGo();
   function bindGo() {
     page.addEventListener('click', e => {
       const el = e.target.closest('[data-go]'); if (!el) return;
