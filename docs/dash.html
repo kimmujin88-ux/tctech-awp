@@ -151,7 +151,7 @@
   const stale = PJ.workdays(BASE, TODAY, H);
 
   /* ---------- 머리 ---------- */
-  let html = '<div class="bar"><h1>현황판 · ' + PJ.ymLabel(M) + '</h1><span class="meta">기준일 <b class="num">' + PJ.md(BASE) + '</b> · ' + esc(up.file_name) + ' · 월 마감 판 ' + CLOSE.length + '개월</span></div>' +
+  let html = '<div class="bar"><h1>공정 흐름판 · ' + PJ.ymLabel(M) + '</h1><span class="meta">기준일 <b class="num">' + PJ.md(BASE) + '</b> · ' + esc(up.file_name) + ' · 월 마감 판 ' + CLOSE.length + '개월</span></div>' +
     (stale >= 2 ? '<div class="warnline">공정현황 새 파일이 근무일 <b>' + stale + '일째</b> 없습니다 — 숫자가 ' + PJ.md(BASE) + ' 기준입니다. <span class="go" data-go="set/upload">자료 올리기</span></div>' : '');
 
   /* ---------- ① 공정 흐름 ---------- */

@@ -123,7 +123,7 @@
   const sb = TCA.sb;
   /* 메뉴 — 큰 메뉴(그룹) › 하위 메뉴. page 가 있는 것만 열림, 나머지는 개발 단계 안내 */
   const GROUPS = [
-    { id: 'dash',  code: '00', name: '현황',     subs: [{ id: 'dash', name: '대시보드', page: 'dash.html' }, { id: 'mes', name: '생산 계획 대비 실적', page: 'mes.html' }] },
+    { id: 'dash',  code: '00', name: '종합 현황', subs: [{ id: 'dash', name: '공정 흐름판', page: 'dash.html' }, { id: 'mes', name: '용접 계획 대비 실적', page: 'mes.html' }] },
     { id: 'buy',   code: '01', name: '구매관리', subs: [   // 다섯 메뉴가 구매관리 화면 하나를 함께 씀 (frame) — 저장 충돌 방지
                                            { id: 'buy', name: '대시보드', page: 'purchase.html', frame: 'buy', grp: '대시보드' },
                                            { id: 'buyord', name: '발주 관리', page: 'purchase.html', frame: 'buy', grp: '발주 관리' },
