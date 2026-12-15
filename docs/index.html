@@ -124,7 +124,12 @@
   /* 메뉴 — 큰 메뉴(그룹) › 하위 메뉴. page 가 있는 것만 열림, 나머지는 개발 단계 안내 */
   const GROUPS = [
     { id: 'dash',  code: '00', name: '현황',     subs: [{ id: 'dash', name: '대시보드', page: 'dash.html' }, { id: 'mes', name: '생산 계획 대비 실적', page: 'mes.html' }] },
-    { id: 'buy',   code: '01', name: '구매관리', subs: [{ id: 'buy', name: '절단품 발주 · 입고 · 마감', page: 'purchase.html' }] },
+    { id: 'buy',   code: '01', name: '구매관리', subs: [   // 다섯 메뉴가 구매관리 화면 하나를 함께 씀 (frame) — 저장 충돌 방지
+                                           { id: 'buy', name: '대시보드', page: 'purchase.html', frame: 'buy', grp: '대시보드' },
+                                           { id: 'buyord', name: '발주 관리', page: 'purchase.html', frame: 'buy', grp: '발주 관리' },
+                                           { id: 'buyrcv', name: '입고 관리', page: 'purchase.html', frame: 'buy', grp: '입고 관리' },
+                                           { id: 'buycls', name: '마감 정산', page: 'purchase.html', frame: 'buy', grp: '마감 정산' },
+                                           { id: 'buymst', name: '기준 정보', page: 'purchase.html', frame: 'buy', grp: '기준 정보' }] },
     { id: 'prod',  code: '02', name: '생산관리', subs: [{ id: 'weld', name: '가접 · 용접', page: 'process.html?v=weld' }, { id: 'paint', name: '도장', page: 'process.html?v=paint' },
                                            { id: 'pack', name: '포장', tag: '보류', note: '공정현황 엑셀에 포장 칸이 생기면 열립니다.' }] },
     { id: 'ship',  code: '03', name: '출하관리', subs: [{ id: 'ship', name: '출하 현황', page: 'process.html?v=ship' }] },
@@ -150,22 +155,33 @@
   }
   $('menu').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) openSheet(b.dataset.s); });
 
-  function openSheet(id, opt) {
-    const s = SUB[id] || SUB.dash, g = GROUPS.find(x => x.id === s.group);
+  function markSheet(s) {
+    const g = GROUPS.find(x => x.id === s.group);
     current = s.id; localStorage.setItem('tca-sheet', s.id);
     if (location.hash !== '#' + g.id + '/' + s.id) history.replaceState(null, '', '#' + g.id + '/' + s.id);
     document.querySelectorAll('#menu [data-s]').forEach(b => { if (b.dataset.s === s.id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     $('crumbG').textContent = g.code + ' · ' + g.name; $('crumbS').textContent = s.name;
-    document.title = s.name + ' — TC TECH 고소차 프레임 통합 관리';
+    document.title = (s.grp ? g.name + ' · ' : '') + s.name + ' — TC TECH 고소차 프레임 통합 관리';
+    return g;
+  }
+  function openSheet(id, opt) {
+    const s = SUB[id] || SUB.dash, key = s.frame || s.id;
+    markSheet(s);
     const body = $('body');
     Object.values(frames).forEach(f => f.hidden = true);
     const old = body.querySelector('.ph'); if (old) old.remove();
     if (s.page) {
       const q = opt && (opt.m || opt.chip) ? (s.page.includes('?') ? '&' : '?') + new URLSearchParams(Object.fromEntries(Object.entries({ m: opt.m, chip: opt.chip }).filter(([, v]) => v))).toString() : '';
-      if (!frames[s.id]) {   // 한 번 연 화면은 숨겼다가 다시 보여 준다 — 입력 중인 내용이 사라지지 않게
-        const f = document.createElement('iframe'); f.src = s.page + q; f.title = s.name; body.appendChild(f); frames[s.id] = f;
-      } else if (q) { try { frames[s.id].contentWindow.postMessage({ tca: 'set', m: opt.m, chip: opt.chip }, location.origin); } catch (e) {} }
-      frames[s.id].hidden = false;
+      const gq = s.grp ? (q ? '&' : '?') + 'g=' + encodeURIComponent(s.grp) : '';
+      if (!frames[key]) {   // 한 번 연 화면은 숨겼다가 다시 보여 준다 — 입력 중인 내용이 사라지지 않게
+        const f = document.createElement('iframe'); f.src = s.page + q + gq; f.title = s.name; body.appendChild(f); frames[key] = f;
+      } else {
+        try {
+          if (s.grp) frames[key].contentWindow.postMessage({ tca: 'buy', grp: s.grp }, location.origin);
+          if (q) frames[key].contentWindow.postMessage({ tca: 'set', m: opt.m, chip: opt.chip }, location.origin);
+        } catch (e) {}
+      }
+      frames[key].hidden = false;
     } else {
       const ph = document.createElement('div'); ph.className = 'ph';
       ph.innerHTML = '<span class="code">' + (s.tag ? '보류' : 'STAGE ' + s.stage) + '</span><b>' + s.name + '</b><span>' + (s.note || '개발 ' + s.stage + '단계에서 열립니다.') + '</span>';
@@ -226,6 +242,7 @@
   /* 자료 올리기에서 반영하면 공정 탭을 새로 읽는다 */
   window.addEventListener('message', e => {
     if (e.origin !== location.origin || !e.data) return;
+    if (e.data.tca === 'buygrp') { const s = Object.values(SUB).find(x => x.frame === 'buy' && x.grp === e.data.grp); if (s && s.id !== current && !frames.buy.hidden) markSheet(s); return; }
     if (e.data.tca === 'go') { const id = String(e.data.to || '').split('/')[1]; if (SUB[id]) openSheet(id, e.data); return; }
     if (e.data.tca !== 'pj-uploaded') return;
     ['dash', 'weld', 'paint', 'ship'].forEach(k => { if (frames[k]) frames[k].contentWindow.location.reload(); });
