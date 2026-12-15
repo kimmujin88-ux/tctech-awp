@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>생산 계획 대비 실적 — TC TECH 고소차 프레임 통합 관리</title>
+<style>
+/* 생산 계획 대비 실적 — 「도면 표제란」 테마 (계획 = 회갈색 · 실적 = 파랑 · 상태 = 초록/주황/빨강) */
+:root{
+  --ink:#15181C; --ink2:#2B3036; --paper:#EEECE6; --card:#FBFAF7; --panel:#E5E2DA; --rule:#D2CEC3; --rule2:#E7E4DC; --steel:#6A6E73;
+  --signal:#F2B400; --accent:#2A5DB0;
+  --bg:var(--paper); --txt:var(--ink); --sub:var(--steel); --dim:#8A8D90; --line:var(--rule2); --line2:var(--rule);
+  --plan:#B9B4A8; --planline:#6A6E73; --act:#2A5DB0;
+  --good:#1E7B55; --warn:#A35C00; --bad:#B8232B;
+  --font-k:"Pretendard Variable","Pretendard",-apple-system,"Malgun Gothic","맑은 고딕",sans-serif;
+  --font-n:"JetBrains Mono","Roboto Mono",ui-monospace,Consolas,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--font-k);font-size:13px;padding:18px 22px 48px;min-height:100vh;-webkit-font-smoothing:antialiased;max-width:1560px}
+.num{font-family:var(--font-n);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit}
+::selection{background:var(--signal);color:var(--ink)}
+.boot{padding:40px;text-align:center;color:var(--steel)}
+.boot.err{color:var(--bad)}
+
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:12px;padding-bottom:10px;border-bottom:2px solid var(--ink)}
+h1{font-size:18px;font-weight:800;letter-spacing:-.4px}
+h1 .yy{color:var(--steel);font-weight:600;font-size:14px;margin-right:6px}
+#clock{font-family:var(--font-n);font-size:12px;color:var(--steel)}
+.live{margin-left:auto;display:flex;align-items:center;gap:6px;color:var(--good);font-size:12px;font-weight:700}
+.live::before{content:'';width:8px;height:8px;background:var(--good);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.3}}
+
+/* ── 기간 조회 바 ── */
+.ctrlbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.mnav{display:inline-flex;align-items:center;border:1px solid var(--ink2);background:var(--card);height:30px}
+.mbtn{width:28px;height:28px;border:none;background:transparent;color:var(--ink);font-size:16px;font-weight:800;cursor:pointer;line-height:1}
+.mbtn:hover:not(:disabled){background:var(--panel)}
+.mbtn:disabled{opacity:.25;cursor:not-allowed}
+.mlbl{min-width:100px;text-align:center;font-size:13px;font-weight:800}
+.seg{display:inline-flex;border:1px solid var(--ink2);height:30px}
+.segbtn{padding:0 14px;border:none;background:var(--card);color:var(--ink2);font-size:12.5px;font-weight:700;cursor:pointer}
+.segbtn+.segbtn{border-left:1px solid var(--ink2)}
+.segbtn.on{background:var(--ink);color:#fff;box-shadow:inset 0 -3px 0 var(--signal)}
+.segbtn:not(.on):hover{background:var(--panel)}
+.dinp{height:30px;background:var(--card);border:1px solid var(--ink2);color:var(--ink);border-radius:2px;padding:0 8px;font-family:var(--font-n);font-size:12px}
+.dinp:focus{outline:2px solid var(--signal);outline-offset:1px}
+.dinp:disabled{opacity:.4;cursor:not-allowed}
+.tilde{color:var(--steel);font-weight:700}
+.btnQuery{height:30px;padding:0 16px;border-radius:2px;border:1px solid var(--ink);background:var(--ink);color:#fff;font-size:12.5px;font-weight:700;cursor:pointer}
+.btnQuery::before{content:"";display:inline-block;width:6px;height:6px;background:var(--signal);margin-right:7px;vertical-align:1px}
+.btnQuery:hover{background:var(--ink2)}
+.btnQuery:disabled{opacity:.35;cursor:not-allowed}
+.perlbl{font-family:var(--font-n);font-size:11.5px;color:var(--ink);font-weight:600;background:#FFF1C2;border:1px solid #E5C45A;padding:4px 10px}
+.ctrlsep{width:1px;height:22px;background:var(--rule)}
+
+.plants{display:flex;gap:0;margin-bottom:8px}
+.plant{background:var(--card);border:1px solid var(--rule);color:var(--ink2);padding:5px 14px;font-size:12px;font-weight:700;cursor:pointer}
+.plant+.plant{border-left:none}
+.plant.on{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:inset 0 -3px 0 var(--signal)}
+.plant small{font-family:var(--font-n);font-weight:500;color:var(--steel);margin-left:5px}
+.plant.on small{color:#C9CCD0}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
+.chip{padding:4px 11px;border:1px solid var(--rule);background:var(--card);color:var(--ink2);font-size:12px;font-weight:600;cursor:pointer}
+.chip:hover{border-color:var(--ink2)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:inset 0 -3px 0 var(--signal)}
+.chip .dot{display:none}
+
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
+.kpi{background:var(--card);border:1px solid var(--rule);border-top:2px solid var(--ink);padding:8px 13px 9px}
+.kpi .lb{font-size:11.5px;color:var(--steel);margin-bottom:5px;font-weight:600}
+.kpi .v{font-family:var(--font-n);font-variant-numeric:tabular-nums;font-size:24px;font-weight:700;letter-spacing:-.8px;line-height:1.05}
+.kpi .v small{font-size:12px;font-weight:400;color:var(--steel);margin-left:2px;letter-spacing:0}
+.kpi .cmp{font-size:11px;color:var(--steel);margin-top:4px}
+.kpi .cmp b{font-family:var(--font-n)}
+.kpi.today{border-top:4px solid var(--signal)}
+
+.sec{font-size:14px;font-weight:800;margin:4px 0 7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;letter-spacing:-.2px}
+.sec::before{content:"";width:4px;height:14px;background:var(--signal)}
+.sec .tag{font-size:11px;font-weight:700;color:#fff;background:var(--ink);padding:1px 7px;letter-spacing:0}
+.sec .note{font-size:11.5px;color:var(--steel);font-weight:400;letter-spacing:0}
+
+.grid{display:grid;grid-template-columns:repeat(var(--gcols,4),1fr);gap:8px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--rule);border-top:2px solid var(--ink);padding:9px 13px 8px;position:relative;cursor:pointer}
+.card.dimmed{opacity:.35}
+.card.soon{cursor:default;opacity:.7;border-style:dashed;border-top-style:solid;border-top-color:var(--rule)}
+.soontag{margin-left:7px;font-size:10px;font-weight:700;color:var(--ink2);background:var(--panel);border:1px solid var(--rule);padding:1px 6px;vertical-align:2px}
+.soonbody{display:flex;align-items:center;justify-content:center;min-height:78px;font-size:12px;color:var(--steel)}
+.card:hover{border-color:var(--ink2)}
+.card h3{font-size:13.5px;font-weight:800;margin-bottom:1px;letter-spacing:-.2px}
+.card .pn{font-size:10.5px;color:var(--steel);margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crow{display:flex;align-items:center;gap:10px}
+.donut{width:64px;height:64px;flex:none}
+.donut .pct{font-family:var(--font-n);font-size:16px;font-weight:700}
+.donut .plb{font-size:8px;fill:var(--steel)}
+.cstats{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.cs{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.cs .k{font-size:11px;color:var(--steel);white-space:nowrap}
+.cs .n{font-family:var(--font-n);font-size:14.5px;font-weight:700;white-space:nowrap}
+.cs .n small{font-size:10.5px;font-weight:400;color:var(--steel)}
+.cs .n small.mp{margin-left:3px;color:var(--steel)}
+.advsum{font-size:11px;font-weight:600;color:var(--accent);background:#EEF2F8;border:1px solid #CBD8EE;padding:2px 8px;letter-spacing:0}
+.advsum:empty{display:none}
+.advrow{margin-top:3px;font-size:10.5px;font-weight:600;color:var(--accent);background:#EEF2F8;border-left:3px solid var(--accent);padding:1px 6px;text-align:right}
+.gap{margin-top:6px;padding-top:5px;border-top:1px solid var(--rule2);display:flex;justify-content:space-between;align-items:center}
+.gap .k{font-size:11px;color:var(--steel)}
+.gap .n{font-family:var(--font-n);font-size:13px;font-weight:700}
+.gap .n.pos{color:var(--good)}.gap .n.neg{color:var(--bad)}.gap .n.zero{color:var(--steel)}
+
+.chartbox{background:var(--card);border:1px solid var(--rule);border-top:2px solid var(--ink);padding:10px 16px 6px;margin-bottom:10px}
+.cw2{display:grid;grid-template-columns:1.55fr 1fr;gap:12px;align-items:stretch;margin-bottom:14px}
+.cw2-l,.cw2-r{min-width:0;display:flex;flex-direction:column}
+.cw2 .chartbox{margin-bottom:0}
+.cw2 .weekbox{margin-bottom:0;flex:1;display:flex}
+.cw2 .weekbox .wtbl{width:100%;height:100%}
+@media(max-width:1100px){.cw2{grid-template-columns:1fr}.cw2 .weekbox{flex:none}}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--ink2);margin-bottom:4px}
+.legend span i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+.legend span u{display:inline-block;width:16px;height:0;border-top:2px dashed var(--planline);margin-right:6px;vertical-align:3px;text-decoration:none}
+.legend span s{display:inline-block;width:16px;height:0;border-top:2px solid;margin-right:6px;vertical-align:3px;text-decoration:none}
+#svgwrap{width:100%}
+#svgwrap svg{width:100%;height:auto;display:block}
+.axis{font-family:var(--font-n);font-size:9.5px;fill:var(--steel)}
+.axisR{font-family:var(--font-n);font-size:9.5px;fill:var(--accent)}
+.xw{fill:#B0ADA5}
+
+/* ── 지연 알림 ── */
+.alertstrip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--card);border:1px solid var(--rule);border-left:4px solid var(--bad);padding:7px 12px;margin-bottom:14px}
+.alertstrip.ok{border-left-color:var(--good)}
+.alertstrip.watchonly{border-left-color:var(--warn)}
+.astat{font-size:12px;font-weight:800;color:#fff;background:var(--bad);padding:2px 9px;white-space:nowrap}
+.astat.ok{background:var(--good)}
+.astat.wt{background:var(--warn)}
+.apill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--ink);background:#F9E1E2;border:1px solid #E8B4B7;padding:3px 9px;cursor:pointer}
+.apill:hover{border-color:var(--bad)}
+.apill i{display:none}
+.apill b{font-family:var(--font-n);color:var(--bad);font-weight:700}
+.apill.sev{box-shadow:inset 3px 0 0 var(--bad)}
+.apill.wt{background:#FCEFD2;border-color:#E9CC8E}
+.apill.wt:hover{border-color:var(--warn)}
+.apill.wt b{color:var(--warn)}
+.anote{font-size:11px;color:var(--steel);margin-left:auto;white-space:nowrap}
+.alertstrip.ok .anote{margin-left:0}
+
+/* ── 주차별 요약 ── */
+.weekbox{background:var(--card);border:1px solid var(--rule);border-top:2px solid var(--ink);margin-bottom:13px;overflow:hidden}
+.wtbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.wtbl th{background:var(--panel);border:none;border-bottom:1.5px solid var(--ink2);color:var(--ink2);font-size:11.5px;padding:6px 12px;position:static}
+.wtbl td{border:none;border-bottom:1px solid var(--rule2);padding:5px 12px;position:static;background:transparent!important;color:var(--ink);font-weight:600}
+.wtbl td:first-child{font-weight:800;color:var(--ink);background:transparent!important}
+.wtbl .per{color:var(--steel);font-family:var(--font-n);font-size:11px;font-weight:400}
+.wtbl .ptd{display:block;font-size:10px;font-weight:400;color:var(--steel);margin-top:1px}
+.wtbl tr.wsum td{background:var(--panel)!important;border-top:1.5px solid var(--ink2);border-bottom:none}
+.wtag{font-size:10.5px;font-weight:700;padding:1px 8px;border:1px solid var(--rule)}
+.wtag.done{color:var(--ink2);background:var(--panel)}
+.wtag.now{color:var(--ink);background:#FFF1C2;border-color:#E5C45A}
+.wtag.todo{color:var(--steel);background:var(--card)}
+.wbar{display:inline-block;vertical-align:middle;width:110px;height:6px;background:var(--rule2);overflow:hidden;margin-right:9px}
+.wbar i{display:block;height:100%}
+.wrate{font-family:var(--font-n);font-weight:700}
+.wgap.pos{color:var(--good)}.wgap.neg{color:var(--bad)}.wgap.zero{color:var(--steel)}
+@media(max-width:760px){.wbar{width:60px}}
+
+/* ── MES 연동 ── */
+.mesbox{background:var(--card);border:1px solid var(--rule);border-top:2px solid var(--ink);padding:14px 18px;margin-bottom:14px}
+.mesbox .sec{margin:0 0 12px}
+.mesrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mesrow label{font-size:12px;color:var(--ink2);font-weight:700;white-space:nowrap}
+.mesrow input[type=text]{flex:1;min-width:260px;height:30px;background:#fff;border:1px solid var(--ink2);color:var(--ink);border-radius:2px;padding:0 10px;font-family:var(--font-n);font-size:11.5px}
+.mesrow input[type=text]:focus,.mesrow select:focus{outline:2px solid var(--signal);outline-offset:1px}
+.mesrow select{height:30px;background:var(--card);border:1px solid var(--ink2);color:var(--ink);border-radius:2px;padding:0 8px;font-size:12.5px}
+.messtat{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;padding:2px 9px;border:1px solid var(--rule)}
+.messtat::before{content:'';width:7px;height:7px}
+.messtat.on{color:var(--good);background:#E3F1EA;border-color:#A9D3BE}.messtat.on::before{background:var(--good);animation:blink 1.6s infinite}
+.messtat.off{color:var(--ink2);background:var(--panel)}.messtat.off::before{background:var(--steel)}
+.messtat.err{color:var(--bad);background:#F9E1E2;border-color:#E8B4B7}.messtat.err::before{background:var(--bad)}
+.diagbox{margin-top:8px;background:var(--panel);border:1px solid var(--rule);padding:10px 12px;font-family:var(--font-n);font-size:11px;line-height:1.7;color:var(--ink);white-space:pre-wrap;word-break:break-all;max-height:340px;overflow:auto}
+.diagbox b{color:var(--accent)}
+.meslog{font-size:12px;color:var(--steel);margin-top:10px;line-height:1.6}
+.meslog b{color:var(--ink)}
+.fmt{margin-top:12px;border-top:1px solid var(--rule2);padding-top:10px;font-size:12px;color:var(--steel);line-height:1.7}
+.fmt code{font-family:var(--font-n);background:var(--panel);padding:0 5px;color:var(--ink);font-size:11px}
+.fmt summary{cursor:pointer;color:var(--ink2);font-weight:700;font-size:12.5px}
+.pastearea{width:100%;margin-top:8px;background:#fff;border:1px solid var(--ink2);color:var(--ink);border-radius:2px;padding:8px 10px;font-size:11.5px;font-family:var(--font-n);min-height:74px;resize:vertical}
+.rotag{font-size:10px;font-weight:700;color:var(--accent);border:1px solid #CBD8EE;background:#EEF2F8;padding:0 6px;margin-left:6px}
+
+.tabs{display:flex;gap:0;margin-top:4px}
+.tab{padding:7px 18px;border:1px solid var(--rule);border-bottom:none;background:var(--panel);color:var(--ink2);font-size:12.5px;font-weight:700;cursor:pointer}
+.tab+.tab{border-left:none}
+.tab.on{background:var(--card);color:var(--ink);box-shadow:inset 0 3px 0 var(--ink)}
+.editbox{background:var(--card);border:1px solid var(--rule);padding:14px 18px}
+.hint{font-size:12px;color:var(--steel);margin-bottom:10px;line-height:1.6}
+.tblwrap{overflow:auto;max-height:430px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{border:1px solid var(--rule2);padding:4px 8px;text-align:center;white-space:nowrap}
+td{font-family:var(--font-n);font-variant-numeric:tabular-nums}
+th{background:var(--panel);color:var(--ink2);position:sticky;top:0;font-size:11.5px;z-index:2;border-color:var(--rule);border-bottom:1.5px solid var(--ink2)}
+td:first-child,th:first-child{position:sticky;left:0;background:var(--panel);color:var(--ink2);font-weight:700;z-index:1;font-family:var(--font-k)}
+th:first-child{z-index:3}
+td.wknd{background:repeating-linear-gradient(135deg,#F3F1EC 0 4px,#ECE9E2 4px 8px);color:var(--steel)}
+td[contenteditable]{cursor:text;min-width:52px}
+td[contenteditable]:focus{outline:2px solid var(--signal);background:#FFF7DA}
+tfoot td,tfoot td:first-child{background:var(--ink)!important;color:#fff;font-weight:700;border-color:var(--ink2);position:sticky;bottom:0}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{height:30px;padding:0 14px;border-radius:2px;border:1px solid var(--ink2);background:var(--card);color:var(--ink);font-size:12.5px;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--panel)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.pri::before{content:"";display:inline-block;width:6px;height:6px;background:var(--signal);margin-right:7px;vertical-align:1px}
+.btn.pri:hover{background:var(--ink2)}
+.btn.danger{color:var(--bad);border-color:#E8B4B7}
+.saved{font-size:12px;color:var(--good);align-self:center;opacity:0;transition:.4s}
+.saved.show{opacity:1}
+
+@media(max-width:1280px){.grid{--gcols:3!important}.kpis{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:1000px){.grid{--gcols:2!important}}
+@media(max-width:760px){.grid,.kpis{grid-template-columns:1fr}body{padding:14px}}
+
+/* ── 데이터 관리 접기 ── */
+.dm{background:var(--card);border:1px solid var(--rule);border-top:2px solid var(--ink);margin-bottom:14px}
+.dmsum{list-style:none;cursor:pointer;padding:10px 16px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:800;user-select:none;flex-wrap:wrap}
+.dmsum::-webkit-details-marker{display:none}
+.dmsum::before{content:'▸';color:var(--ink2);font-size:12px;transition:.15s}
+.dm[open] .dmsum::before{transform:rotate(90deg)}
+.dmsum:hover{background:var(--panel)}
+.dmnote{font-size:11.5px;color:var(--steel);font-weight:400}
+.dmhint{margin-left:auto;font-size:11px;color:var(--steel);font-weight:600}
+.dmbody{padding:4px 16px 16px;border-top:1px solid var(--rule2)}
+.dmbody .mesbox{margin-top:14px}
+</style>
+</style>
+</head>
+<body>
+<div class="boot" id="boot">불러오는 중…</div>
+<div id="app" hidden>
+
+<header>
+  <h1><span class="yy" id="periodTitle"></span>생산 계획 대비 실적 대시보드</h1>
+  <div id="clock" class="num"></div>
+  <div class="live">실시간</div>
+</header>
+
+<div class="ctrlbar">
+  <div class="mnav">
+    <button class="mbtn" id="mPrev" title="이전 월">‹</button>
+    <span class="mlbl" id="mLabel"></span>
+    <button class="mbtn" id="mNext" title="다음 월">›</button>
+  </div>
+  <div class="ctrlsep"></div>
+  <div class="seg">
+    <button class="segbtn on" id="segMonth">월별</button>
+    <button class="segbtn" id="segRange">기간</button>
+  </div>
+  <input type="date" class="dinp" id="dFrom" disabled>
+  <span class="tilde">~</span>
+  <input type="date" class="dinp" id="dTo" disabled>
+  <button class="btnQuery" id="btnQuery" disabled>조회</button>
+  <div class="ctrlsep"></div>
+  <span class="perlbl" id="perLbl"></span>
+</div>
+
+<div class="plants" id="plants"></div>
+<div class="chips" id="chips"></div>
+
+<div class="kpis">
+  <div class="kpi today"><div class="lb" id="kTodayLb">금일 실적 / 계획</div><div class="v num" id="kToday"></div><div class="cmp" id="kTodayCmp"></div></div>
+  <div class="kpi"><div class="lb">누계 실적 <span style="font-size:10.5px">(구간 진행 기준)</span></div><div class="v num" id="kActCum"></div></div>
+  <div class="kpi"><div class="lb">누계 계획 <span style="font-size:10.5px">(구간 진행 기준)</span></div><div class="v num" id="kPlanCum"></div></div>
+  <div class="kpi"><div class="lb">진도 달성률 <span style="font-size:10.5px">(누계 실적/누계 계획)</span></div><div class="v num" id="kProg"></div><div class="cmp" id="kGap"></div></div>
+  <div class="kpi"><div class="lb"><span id="kMonthLb">월간 달성률</span> <span style="font-size:10.5px">(누계 실적/구간 전체 계획)</span></div><div class="v num" id="kMonth"></div><div class="cmp" id="kMonthPlan"></div></div>
+  <div class="kpi"><div class="lb"><span id="kFcLb">월말 착지 전망</span> <span style="font-size:10.5px">(현 페이스 유지 시)</span></div><div class="v num" id="kFc"></div><div class="cmp" id="kFcSub"></div></div>
+</div>
+
+<div class="alertstrip" id="alertStrip"></div>
+
+<div class="sec">모델별 계획 대비 실적 <span class="tag">수용접 완료 기준</span><span class="note">도넛 = 진도 달성률(기준일까지 누계 계획 대비) · 괄호 % = 월 계획 진척률 · 카드 클릭 시 해당 모델 차트 필터</span><span class="advsum" id="advSum"></span></div>
+<div class="grid" id="grid"></div>
+
+<div class="cw2">
+  <div class="cw2-l">
+    <div class="sec">일별 계획 vs 실적 <span class="note" id="chartNote"></span></div>
+    <div class="chartbox">
+      <div class="legend">
+        <span><i style="background:var(--plan)"></i>일별 계획</span>
+        <span><i style="background:var(--act)" id="lgAct"></i>일별 실적</span>
+        <span><u></u>누계 계획</span>
+        <span><s style="color:var(--act)"></s>누계 실적</span>
+      </div>
+      <div id="svgwrap"></div>
+    </div>
+  </div>
+  <div class="cw2-r">
+    <div class="sec">주차별 요약 <span class="note" id="weekNote"></span></div>
+    <div class="weekbox">
+      <table class="wtbl" id="wtbl"></table>
+    </div>
+  </div>
+</div>
+
+<details class="dm">
+<summary class="dmsum">데이터 관리 <span class="dmnote">MES 연동 설정 · 계획 입력 · 실적 조회 · 진행 기준일 <b id="baseDayLbl" style="color:var(--txt)"></b></span><span class="dmhint">클릭하여 열기/닫기</span></summary>
+<div class="dmbody">
+
+<!-- ══════ TC-Stock API 연동 (계획 + 실적) ══════ -->
+<div class="mesbox">
+  <div class="sec" style="margin:0 0 12px">TC-Stock API 연동 <span class="messtat off" id="mesStat">연동 대기</span></div>
+  <div class="mesrow">
+    <label style="min-width:64px">계획 API</label>
+    <input type="text" id="planUrl" placeholder="예) https://…/kpis/api?plan_month={month}">
+  </div>
+  <div class="mesrow" style="margin-top:8px">
+    <label style="min-width:64px">실적 API</label>
+    <input type="text" id="actUrl" placeholder="예) https://…/result/api?month={month}">
+    <label>갱신 주기</label>
+    <select id="mesInterval">
+      <option value="60" selected>1분</option>
+      <option value="300">5분</option>
+      <option value="600">10분</option>
+      <option value="1800">30분</option>
+    </select>
+    <button class="btn pri" id="mesToggle">연동 시작</button>
+    <button class="btn" id="mesOnce">지금 동기화</button>
+    <button class="btn" id="mesDiag">진단</button>
+  </div>
+  <div class="diagbox" id="mesDiag2" style="display:none"></div>
+  <div class="meslog" id="mesLog">마지막 동기화: 없음 · 두 API URL을 입력하고 "지금 동기화"를 누르면 현재 선택한 월의 계획·실적을 불러옵니다.</div>
+  <details class="fmt">
+    <summary>연계 사양 안내 (IT팀 참고용)</summary>
+    <div style="margin-top:8px">
+      URL의 <code>{month}</code>는 화면에서 선택한 월로 자동 치환됩니다(계획은 <code>YYYYMM</code>, 실적은 <code>YYYY-MM</code> 형식으로 각각 전송).<br>
+      · <b>계획</b> 응답: <code>[{"MODEL":"S45XC","PLAN_DT":"2026-08-06","QTY":6}, …]</code> — 모델·일자별 계획 수량<br>
+      · <b>실적</b> 응답: 전체 공정 이력 배열. 대시보드는 이 중 <b>수용접 공정(<code>PRC_CD="MWD"</code>)</b>만 집계하며, <code>SPEC</code>(모델)·<code>RESULT_DT_TEXT</code>(완료일시)를 사용합니다.<br>
+      · <b>선행 생산 보정</b>: 타각번호 앞 3자리(<code>26I</code> = 2026년 9월, A=1월~L=12월)로 계획 월을 판별합니다. 전월에 미리 완료된 물량은 MES 실적은 그대로 두고 <b>해당 월 계획에서만 차감</b>해 표시합니다(정산·마감 원본 불변).<br>
+      · 수신한 월의 계획·실적은 해당 월 데이터를 <b>전량 갱신</b>합니다. 사내망 전용이므로 서버에 CORS 허용(<code>Access-Control-Allow-Origin</code>) 설정이 필요합니다.
+    </div>
+  </details>
+  <details class="fmt">
+    <summary>수동 반영 (연동 전 임시 사용 · JSON 붙여넣기)</summary>
+    <div style="margin-top:8px;font-size:12px;color:var(--dim)">계획 또는 실적 API 응답(JSON)을 붙여넣으면 형식을 자동 인식해 현재 월에 반영합니다.</div>
+    <textarea class="pastearea" id="mesPaste" placeholder='계획 또는 실적 JSON을 붙여넣고 "반영"을 누르세요.'></textarea>
+    <div class="btns" style="margin-top:10px">
+      <button class="btn pri" id="mesApply">반영</button>
+      <span class="saved" id="mesApplied">✓ 반영되었습니다</span>
+    </div>
+  </details>
+</div>
+
+<div class="tabs">
+  <button class="tab on" data-t="plan">계획 입력</button>
+  <button class="tab" data-t="act">실적 조회<span class="rotag">MES 연동</span></button>
+</div>
+<div class="editbox">
+  <div class="hint" id="tblHint"></div>
+  <div class="tblwrap"><table id="tbl"></table></div>
+  <div class="btns">
+    <button class="btn pri" id="saveBtn">저장 후 대시보드 갱신</button>
+    <button class="btn" id="resetBtn">6·7월 확정 실적 다시 불러오기</button>
+    <button class="btn danger" id="clearBtn">전체 초기화</button>
+    <span class="saved" id="savedMsg">✓ 저장되었습니다</span>
+  </div>
+</div>
+</div>
+</details>
+
+</div>
+<script src="vendor/supabase.js"></script>
+<script src="js/common.js"></script>
+<script>
+(async function(){
+const _boot=document.getElementById('boot');
+const _me=await TCA.currentAdmin();
+if(!_me||_me.denied){ if(window.top===window)location.replace('index.html'); else _boot.textContent='로그인이 필요합니다. 새로고침하세요.'; return; }
+/* 품번 · 6·7월 확정 실적 · MES 주소는 공개 저장소에 두지 않고 로그인 뒤 Supabase(app_docs: mes.base)에서 읽는다 */
+let BASE;
+try{ const {data,error}=await TCA.sb.from('app_docs').select('data').eq('id','mes.base').maybeSingle(); if(error)throw error; BASE=data&&data.data; if(!BASE)throw new Error('기준 자료(mes.base)가 없습니다'); }
+catch(e){ _boot.className='boot err'; _boot.textContent='불러오기 실패: '+(e.message||e); return; }
+_boot.remove(); document.getElementById('app').hidden=false;
+const ACT='#2A5DB0';
+/* ══════════ 기준 정보 ══════════ */
+const MODELS=(BASE.models||[]).map(m=>Object.assign({},m,{c:'var(--ink)',cc:ACT}));
+const yOf=mk=>+(mk||curMonth).split('-')[0];
+const LS_KEY='tca-mes-v1';
+const wd=['일','월','화','수','목','금','토'];
+
+/* ══════════ 월별 계획·실적 (계획: 생산계획 Excel / 실적: MES) ══════════ */
+const MONTHS=JSON.parse(JSON.stringify(BASE.months||{}));
+const MONTH_KEYS=Object.keys(MONTHS).sort();
+/* 데이터가 있는 월 목록 (폴백용) */
+const _dataMonths=MONTH_KEYS.slice();
+/* API로 채울 빈 달 슬롯: 2026-06 부터 이번 달까지 */
+(()=>{const o=[];const n=new Date();const end=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}`;let [y,m]=[2026,6];while(true){const k=`${y}-${String(m).padStart(2,'0')}`;o.push(k);if(k>=end)break;m++;if(m>12){m=1;y++;}}return o;})().forEach(mk=>{
+  if(!MONTHS[mk]){MONTHS[mk]={plan:{},act:{}}; MONTH_KEYS.push(mk);}
+});
+MONTH_KEYS.sort();
+/* 기본 선택월 = 오늘 날짜의 월(YYYY-MM). 슬롯에 없으면 즉시 생성 */
+const _todayMk=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`;
+if(!MONTHS[_todayMk]){ MONTHS[_todayMk]={plan:{},act:{}}; MONTH_KEYS.push(_todayMk); MONTH_KEYS.sort(); }
+let curMonth = _todayMk;
+const mNum=mk=>+(mk||curMonth).split('-')[1];
+const daysOf=mk=>new Date(yOf(mk),mNum(mk),0).getDate();
+let DAYS=daysOf(curMonth);
+const mLabel=mk=>`${yOf(mk)}년 ${mNum(mk)}월`;
+const pad2=n=>String(n).padStart(2,'0');
+const dstr=d=>`${pad2(mNum())}-${pad2(d)}`;
+const iso=d=>`${yOf()}-${pad2(mNum())}-${pad2(d)}`;
+const isWknd=d=>{const w=new Date(yOf(),mNum()-1,d).getDay();return w===0||w===6;};
+const dowOf=d=>new Date(yOf(),mNum()-1,d).getDay();
+/* IT팀 제공 기본 API URL ({month}=선택월, 계획 YYYYMM / 실적 YYYY-MM 자동 치환) */
+const DEFAULT_PLAN_URL=BASE.planUrl||'';
+const DEFAULT_ACT_URL =BASE.actUrl||'';
+const initState=()=>({months:JSON.parse(JSON.stringify(MONTHS)),mes:{planUrl:DEFAULT_PLAN_URL,actUrl:DEFAULT_ACT_URL,interval:60,enabled:true,last:null}});
+
+/* ══════════ 상태 ══════════ */
+let state;
+try{state=JSON.parse(localStorage.getItem(LS_KEY))||initState();}catch(e){state=initState();}
+if(!state.months)state.months=JSON.parse(JSON.stringify(MONTHS));
+MONTH_KEYS.forEach(k=>{ if(!state.months[k])state.months[k]=JSON.parse(JSON.stringify(MONTHS[k]));
+  if(!state.months[k].plan)state.months[k].plan={}; if(!state.months[k].act)state.months[k].act={}; });
+/* 확정 월(파일에 내장된 6·7월 등 지난달 실적)은 항상 최신 내장값으로 덮어쓴다.
+   → 브라우저에 저장된 옛 데이터가 확정치를 가리는 문제 방지. API로 채우는 당월/미래월은 저장분 유지. */
+const LOCKED_MONTHS=Object.keys(MONTHS).filter(k=>Object.values(MONTHS[k].act||{}).some(o=>Object.keys(o).length));
+LOCKED_MONTHS.forEach(k=>{ state.months[k]=JSON.parse(JSON.stringify(MONTHS[k])); });
+if(!state.mes)state.mes={planUrl:DEFAULT_PLAN_URL,actUrl:DEFAULT_ACT_URL,interval:300,enabled:true,last:null};
+if(!state.mes.planUrl)state.mes.planUrl=DEFAULT_PLAN_URL;
+if(!state.mes.actUrl)state.mes.actUrl=DEFAULT_ACT_URL;
+let filter='all', tab='plan';
+let periodMode='month', rangeFrom=1, rangeTo=DAYS;
+const save=()=>{PLAN_ADJ=null;localStorage.setItem(LS_KEY,JSON.stringify(state));};
+
+const cur=()=>state.months[curMonth];
+/* ── 선행 생산 보정 ──────────────────────────────────────────────
+   타각번호 앞 3자리(예 26I = 2026년 9월)가 그 대수의 계획 월.
+   가접 선행으로 전월에 미리 완료된 물량은 MES 실적에 전월로 남지만,
+   해당 월에는 "이미 만든 분"이므로 그 달 계획에서 앞 날짜부터 차감한다.
+   실적·계획 원본은 건드리지 않고 화면 계산에만 반영. */
+let PLAN_ADJ=null, ACT_ADJ={}, ADV_CUT={}, ADV_E={}, ADV_L={};
+function advIn(mk){          /* 다른 달에서 mk로 귀속되는 물량 (early=전월 선행, late=차월 이월) */
+  const early={}, late={};
+  Object.entries(state.months).forEach(([k,M])=>{
+    if(k===mk||!M||!M.adv)return;
+    Object.entries(M.adv[mk]||{}).forEach(([id,n])=>{
+      if(k<mk)early[id]=(early[id]||0)+n; else late[id]=(late[id]||0)+n;
+    });
+  });
+  return {early,late};
+}
+function advMadeIn(mk){                      /* mk에 만든 차월 이후 물량 */
+  const out={}, M=state.months[mk];
+  if(M&&M.adv)Object.values(M.adv).forEach(t=>Object.entries(t).forEach(([id,n])=>{out[id]=(out[id]||0)+n;}));
+  return out;
+}
+function renderAdvSum(){
+  const el=document.getElementById('advSum'); if(!el)return;
+  if(periodMode!=='month'){el.textContent='';return;}
+  if(!PLAN_ADJ)buildPlanAdj();
+  const ids=new Set(plantModels().map(m=>m.id));
+  const cut=Object.entries(ADV_CUT).filter(([i,n])=>n>0&&ids.has(i));
+  const made=Object.entries(advMadeIn(curMonth)).filter(([i,n])=>n>0&&ids.has(i));
+  const nm=id=>(MODELS.find(m=>m.id===id)||{}).name||id;
+  const t=[];
+  if(cut.length) t.push(`전월 선행 ${cut.reduce((s,[,n])=>s+n,0)}대 실적 반영 (${cut.map(([i,n])=>nm(i)+' '+n).join(', ')})`);
+  if(made.length)t.push(`차월분 ${made.reduce((s,[,n])=>s+n,0)}대 실적 제외 (${made.map(([i,n])=>nm(i)+' '+n).join(', ')})`);
+  el.textContent=t.join(' · ');
+}
+function advNote(id){                        /* 카드에 선행 생산 반영 내역 한 줄 */
+  if(periodMode!=='month')return '';
+  if(!PLAN_ADJ)buildPlanAdj();
+  const e=+(ADV_E[id]||0), l=+(ADV_L[id]||0), made=+(advMadeIn(curMonth)[id]||0);
+  if(!e&&!l&&!made)return '';
+  const t=[];
+  if(e) t.push(`전월 선행 ${e}대 실적 반영`);
+  if(l) t.push(`차월 완료 ${l}대 실적 반영`);
+  if(made)t.push(`차월분 ${made}대 실적 제외`);
+  return `<div class="advrow">${t.join(' · ')}</div>`;
+}
+/* 계획(JSON 원본)은 그대로 두고, 전월에 선행 완료된 물량을 이번 달 1일자 실적으로 가산한다. */
+function buildPlanAdj(){
+  const M=cur(), {early,late}=advIn(curMonth);
+  ACT_ADJ={}; ADV_CUT={}; ADV_E={}; ADV_L={};
+  MODELS.forEach(m=>{
+    const out=Object.assign({},M.act[m.id]||{});
+    const e=+(early[m.id]||0), l=+(late[m.id]||0);
+    if(e)out[1]=(+out[1]||0)+e;                 /* 전월에 선행 완료 → 1일자 */
+    if(l)out[DAYS]=(+out[DAYS]||0)+l;           /* 차월에 완료된 이월 → 말일자 */
+    ACT_ADJ[m.id]=out;
+    if(e+l)ADV_CUT[m.id]=e+l;
+    if(e)ADV_E[m.id]=e; if(l)ADV_L[m.id]=l;
+  });
+  PLAN_ADJ=true;
+}
+const pv=(id,d)=>+(cur().plan[id]?.[d]||0);                       /* 계획은 JSON 원본 그대로 */
+const avRaw=(id,d)=>+(cur().act[id]?.[d]||0);
+const av=(id,d)=>{ if(!PLAN_ADJ)buildPlanAdj(); return +(ACT_ADJ[id]?.[d]||0); };
+const pR=(id,f,t)=>{let s=0;for(let d=f;d<=t;d++)s+=pv(id,d);return s;};
+const aR=(id,f,t)=>{let s=0;for(let d=f;d<=t;d++)s+=av(id,d);return s;};
+let plantF='all';
+/* 운영 시작 월(from) 이전에는 카드에 표시하지 않는다 (GS4655 MAINDECK/EXT DECK은 10월부터) */
+const liveModels=()=>MODELS.filter(m=>!m.from||curMonth>=m.from);
+const nextMk=mk=>{const[y,m]=mk.split('-').map(Number);return m<12?`${y}-${String(m+1).padStart(2,'0')}`:`${y+1}-01`;};
+/* 다음 달부터 시작하는 모델: 카드 자리만 '예정'으로 표시하고 집계에는 넣지 않는다 */
+const soonModels=()=>MODELS.filter(m=>m.from&&curMonth<m.from&&m.from<=nextMk(curMonth));
+const plantModels=()=>liveModels().filter(m=>plantF==='all'||m.plant===plantF);
+const gridModels=()=>[...plantModels(),...soonModels().filter(m=>plantF==='all'||m.plant===plantF)];
+const list=()=>filter==='all'?plantModels():plantModels().filter(m=>m.id===filter);
+
+/* 진행 기준일(오늘 경과일):
+   - 조회 월이 지난 달이면 → 말일(그 달은 이미 마감, 전 주차 완료)
+   - 조회 월이 미래 달이면 → 0(아직 시작 안 함)
+   - 조회 월이 이번 달이면 → 오늘 날짜
+   실적 데이터 유무와 무관하게 달력 기준으로 판정한다. */
+function todayDayInMonth(){
+  const now=new Date();
+  const nowMk=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  if(curMonth<nowMk)return DAYS;      /* 지난 달: 말일까지 경과 */
+  if(curMonth>nowMk)return 0;         /* 미래 달: 미시작 */
+  return Math.min(now.getDate(),DAYS);/* 이번 달: 오늘 */
+}
+/* 기준일: 해당 월에서 실적이 존재하는 마지막 일자 (참고용, 그래프 실적선 등에 사용) */
+function lastActualDay(){
+  let b=0;
+  for(let d=DAYS;d>=1;d--){ if(MODELS.some(m=>av(m.id,d)>0)){b=d;break;} }
+  return b;
+}
+/* 진행 기준일 = 달력상 오늘 경과일. 단 이번 달에 실적이 그보다 더 뒤까지 있으면 그 날까지 인정 */
+function baseDay(){
+  return Math.max(todayDayInMonth(), lastActualDay());
+}
+/* 선택 구간: {rs, re, ed=진행 기준일(구간 내)} */
+function period(){
+  const rs=periodMode==='month'?1:rangeFrom;
+  const re=periodMode==='month'?DAYS:rangeTo;
+  const ed=Math.min(re, baseDay());              /* 구간 내 진행 기준일 */
+  return {rs,re,ed:ed<rs?rs-1:ed};               /* 경과 없으면 rs-1(합계 0) */
+}
+
+/* ══════════ 시계 ══════════ */
+setInterval(()=>{const n=new Date();
+ document.getElementById('clock').textContent=
+ `${n.getFullYear()}.${String(n.getMonth()+1).padStart(2,'0')}.${String(n.getDate()).padStart(2,'0')} (${wd[n.getDay()]}) ${n.toTimeString().slice(0,8)}`;},1000);
+
+/* ══════════ 필터 칩 ══════════ */
+function renderChips(){
+  const live=liveModels();
+  const pl=document.getElementById('plants');
+  const soon=soonModels();
+  const cnt=p=>live.filter(m=>p==='all'||m.plant===p).length+soon.filter(m=>p==='all'||m.plant===p).length;
+  const tabs=[['all','전체'],['G16','G16'],['P2','2공장']];
+  pl.innerHTML=tabs.map(([k,lb])=>
+    `<button class="plant ${plantF===k?'on':''}" data-p="${k}">${lb}<small>${cnt(k)}종</small></button>`).join('');
+  pl.querySelectorAll('.plant').forEach(b=>b.onclick=()=>{
+    plantF=b.dataset.p;
+    if(filter!=='all'&&!plantModels().some(m=>m.id===filter))filter='all';
+    renderAll();
+  });
+
+  const el=document.getElementById('chips');
+  el.innerHTML=`<button class="chip ${filter==='all'?'on':''}" data-f="all">전체</button>`+
+   plantModels().map(m=>`<button class="chip ${filter===m.id?'on':''}" data-f="${m.id}"><span class="dot" style="background:${m.c}"></span>${m.name}</button>`).join('');
+  el.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{filter=b.dataset.f;renderAll();});
+}
+
+/* ══════════ KPI ══════════ */
+function renderKpis(){
+  const L=list(), {rs,re,ed}=period();
+  const inRange=ed>=rs;
+  const tAct=inRange?L.reduce((s,m)=>s+av(m.id,ed),0):0;
+  const tPlan=inRange?L.reduce((s,m)=>s+pv(m.id,ed),0):0;
+  const cAct=L.reduce((s,m)=>s+aR(m.id,rs,ed),0);
+  const cPlan=L.reduce((s,m)=>s+pR(m.id,rs,ed),0);
+  const totPlan=L.reduce((s,m)=>s+pR(m.id,rs,re),0);
+  document.getElementById('kToday').innerHTML=`${tAct}<small> / ${tPlan}대</small>`;
+  document.getElementById('kTodayLb').textContent=periodMode==='month'?'금일 실적 / 계획':'구간 최종일 실적 / 계획';
+  document.getElementById('kTodayCmp').textContent=inRange?`${dstr(ed)} (${wd[dowOf(ed)]}) 기준`:'구간 내 실적 없음';
+  document.getElementById('kActCum').innerHTML=`${cAct}<small>대</small>`;
+  document.getElementById('kPlanCum').innerHTML=`${cPlan}<small>대</small>`;
+  const pr=cPlan?Math.round(cAct/cPlan*100):0, gap=cAct-cPlan;
+  const kp=document.getElementById('kProg');
+  kp.innerHTML=`${pr}<small>%</small>`;
+  kp.style.color=pr>=100?'var(--good)':pr>=90?'var(--warn)':'var(--bad)';
+  document.getElementById('kGap').innerHTML=`계획 대비 <b style="color:${gap>=0?'var(--good)':'var(--bad)'}">${gap>=0?'+':''}${gap}대</b>`;
+  const mr=totPlan?Math.round(cAct/totPlan*100):0;
+  document.getElementById('kMonth').innerHTML=`${mr}<small>%</small>`;
+  document.getElementById('kMonthLb').textContent=periodMode==='month'?'월간 달성률':'구간 달성률';
+  if(!PLAN_ADJ)buildPlanAdj();
+  const cutTot=L.reduce((s,m)=>s+ +(ADV_E[m.id]||0),0);
+  document.getElementById('kMonthPlan').innerHTML=
+    `${periodMode==='month'?'월':'구간'} 계획 ${totPlan}대`+
+    (cutTot&&periodMode==='month'?` <b style="color:var(--accent)">(전월 선행 ${cutTot}대 실적 반영)</b>`:'');
+
+  /* ── 월말(구간말) 착지 전망: 경과 가동일 기준 일평균 페이스를 잔여 가동일에 적용 ── */
+  const isRun=d=>L.some(m=>pv(m.id,d)>0||av(m.id,d)>0);      /* 가동일 = 계획 또는 실적이 있는 날 */
+  let runPast=0, runLeft=0;
+  for(let d=rs;d<=re;d++){ if(!isRun(d))continue; if(d<=ed)runPast++; else runLeft++; }
+  const avgPace=runPast?cAct/runPast:0;
+  const fc=runPast?Math.round(cAct+avgPace*runLeft):null;      /* 예상 착지 수량 */
+  const fcR=(fc!==null&&totPlan)?Math.round(fc/totPlan*100):null;
+  const need=runLeft?Math.max(0,(totPlan-cAct))/runLeft:null;  /* 목표 달성에 필요한 일 페이스 */
+  const kf=document.getElementById('kFc');
+  document.getElementById('kFcLb').textContent=periodMode==='month'?'월말 착지 전망':'구간말 착지 전망';
+  if(fc===null){
+    kf.innerHTML=`—`; kf.style.color='var(--sub)';
+    document.getElementById('kFcSub').textContent='경과 가동일 없음';
+  }else{
+    kf.innerHTML=`${fc}<small>대 / ${fcR}%</small>`;
+    kf.style.color=fcR>=100?'var(--good)':fcR>=90?'var(--warn)':'var(--bad)';
+    document.getElementById('kFcSub').innerHTML= runLeft
+      ? `현 일평균 <b class="num">${avgPace.toFixed(1)}</b>대 · 목표엔 <b class="num" style="color:${need>avgPace?'var(--bad)':'var(--good)'}">${need.toFixed(1)}</b>대/일 필요 (잔여 ${runLeft}일)`
+      : `${periodMode==='month'?'월':'구간'} 종료 · 잔여 가동일 없음`;
+  }
+  document.getElementById('baseDayLbl').textContent=inRange?dstr(ed):'-';
+  document.getElementById('perLbl').textContent=periodMode==='month'
+    ? `${curMonth} 전체 · 진행 기준 ${inRange?dstr(ed):'-'}`
+    : `${dstr(rs)} ~ ${dstr(re)} · 진행 기준 ${inRange?dstr(ed):'-'}`;
+}
+
+/* ══════════ 도넛 ══════════ */
+function donut(pct,color){
+  const r=35,c=2*Math.PI*r,p=Math.min(pct,100);
+  return `<svg class="donut" viewBox="0 0 88 88">
+   <circle cx="44" cy="44" r="${r}" fill="none" stroke="#E5E2DA" stroke-width="9"/>
+   <circle cx="44" cy="44" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round"
+     stroke-dasharray="${c*p/100} ${c}" transform="rotate(-90 44 44)"/>
+   <text x="44" y="42" text-anchor="middle" class="pct num" fill="${color}">${pct}%</text>
+   <text x="44" y="56" text-anchor="middle" class="plb">진도 달성</text></svg>`;
+}
+
+/* ══════════ 모델 카드 ══════════ */
+function renderGrid(){
+  const {rs,re,ed}=period();
+  document.getElementById('grid').innerHTML=gridModels().map(m=>{
+    const cA=aR(m.id,rs,ed), cP=pR(m.id,rs,ed), tP=pR(m.id,rs,re);
+    const pct=cP?Math.round(cA/cP*100):(cA>0?100:0);   /* 누계 계획 대비 진도 달성률 */
+    const gap=cA-cP;                                    /* 누계 계획 대비 차이 */
+    const mPct=tP?Math.round(cA/tP*100):0;              /* 월(구간) 계획 진척률 — 보조 표기 */
+    const sc=cP===0?'var(--sub)':pct>=100?'var(--good)':pct>=90?'var(--warn)':'var(--bad)';  /* 상태 색 */
+    if(m.from&&curMonth<m.from){                 /* 익월 시작 예정 모델 */
+      return `<div class="card soon" style="--mc:${m.c}">
+        <h3>${m.name}<span class="soontag">${+m.from.split('-')[1]}월 예정</span></h3>
+        <div class="pn num">${m.pn} · ${m.spec}</div>
+        <div class="soonbody">${mLabel(m.from)} 계획 대비 실적 연동 예정</div>
+      </div>`;
+    }
+    const dim=filter!=='all'&&filter!==m.id?'dimmed':'';
+    return `<div class="card ${dim}" style="--mc:${m.c}" data-m="${m.id}">
+      <h3>${m.name}</h3>
+      <div class="pn num">${m.pn} · ${m.spec}</div>
+      <div class="crow">${donut(pct,sc)}
+        <div class="cstats">
+          <div class="cs"><span class="k">누계 실적</span><span class="n num" style="color:${m.c}">${cA}<small> 대</small></span></div>
+          <div class="cs"><span class="k">누계 계획</span><span class="n num">${cP}<small> 대</small></span></div>
+          <div class="cs"><span class="k">${periodMode==='month'?'월':'구간'} 계획</span><span class="n num">${tP}<small> 대</small><small class="mp">(${mPct}%)</small></span></div>
+          ${advNote(m.id)}
+        </div>
+      </div>
+      <div class="gap"><span class="k">누계 계획 대비</span>
+        <span class="n num ${gap>0?'pos':gap<0?'neg':'zero'}">${gap>0?'+':''}${gap}대 ${gap>0?'▲':gap<0?'▼':'—'}</span></div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('.card[data-m]').forEach(c=>c.onclick=()=>{
+    filter=(filter===c.dataset.m)?'all':c.dataset.m;renderAll();});
+}
+
+/* ══════════ SVG 차트: 일별 계획vs실적 막대 + 누계 라인 ══════════ */
+function renderChart(){
+  const L=list(), {rs,re,ed}=period();
+  const actColor=ACT;
+  document.getElementById('lgAct').style.background=actColor;
+  document.getElementById('chartNote').textContent=
+    (filter==='all'?'전체 모델 합계':L[0].name)+` · ${dstr(rs)}~${dstr(re)}`;
+
+  const N=re-rs+1;
+  const dp=[],da=[],cp=[],ca=[];
+  let sp=0,sa=0;
+  for(let d=rs;d<=re;d++){
+    const p=L.reduce((s,m)=>s+pv(m.id,d),0), a=L.reduce((s,m)=>s+av(m.id,d),0);
+    dp.push(p);da.push(a);sp+=p;sa+=a;cp.push(sp);ca.push(sa);
+  }
+  const maxBar=Math.max(1,...dp,...da);
+  const maxCum=Math.max(1,sp,sa)*1.06;   /* 상단 여백: 누계선이 천장에 붙어 라벨이 잘리는 것 방지 */
+
+  const W=1240,H=214,padL=32,padR=44,padT=12,padB=36;
+  const cw=(W-padL-padR)/N, bw=Math.min(11,cw*0.34);
+  const yB=v=>padT+(H-padT-padB)*(1-v/maxBar);
+  const yC=v=>padT+(H-padT-padB)*(1-v/maxCum);
+  const x0=H-padB;
+  const cxOf=i=>padL+cw*i+cw/2;
+  let s=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
+  for(let i=0;i<=4;i++){
+    const v=Math.round(maxBar/4*i), y=yB(v);
+    s+=`<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#E5E2DA" stroke-width="1"/>`;
+    s+=`<text x="${padL-6}" y="${y+3}" text-anchor="end" class="axis num">${v}</text>`;
+  }
+  for(let i=0;i<=4;i++){
+    const v=Math.round(maxCum/4*i);
+    s+=`<text x="${W-padR+6}" y="${yC(v)+3}" text-anchor="start" class="axisR num">${v}</text>`;
+  }
+  const showLbl=N<=16;   /* 좁은 2단 열: 라벨 간소화 */
+  for(let i=0;i<N;i++){
+    const d=rs+i, cx=cxOf(i);
+    const p=dp[i],a=da[i];
+    if(p>0)s+=`<rect x="${cx-bw-1}" y="${yB(p)}" width="${bw}" height="${x0-yB(p)}" fill="#B9B4A8"><title>${dstr(d)} 계획 ${p}대</title></rect>`;
+    if(a>0)s+=`<rect x="${cx+1}" y="${yB(a)}" width="${bw}" height="${x0-yB(a)}" fill="${actColor}"><title>${dstr(d)} 실적 ${a}대</title></rect>`;
+    if(showLbl||i%3===0||d===re)
+      s+=`<text x="${cx}" y="${H-padB+13}" text-anchor="middle" class="axis ${isWknd(d)?'xw':''}" transform="rotate(-42 ${cx} ${H-padB+13})">${dstr(d)}</text>`;
+  }
+  const ptsP=cp.map((v,i)=>`${cxOf(i)},${yC(v)}`).join(' ');
+  s+=`<polyline points="${ptsP}" fill="none" stroke="#6A6E73" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+  const nAct=Math.max(0,ed-rs+1);
+  const halo='stroke="#FBFAF7" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round"';
+  let endY=null;                                   /* 누계 실적 끝 라벨 y (겹침 판정용) */
+  if(nAct>0){
+    const ptsA=ca.slice(0,nAct).map((v,i)=>`${cxOf(i)},${yC(v)}`).join(' ');
+    s+=`<polyline points="${ptsA}" fill="none" stroke="${actColor}" stroke-width="2"/>`;
+    const bx=cxOf(nAct-1), by=yC(ca[nAct-1]);
+    s+=`<circle cx="${bx}" cy="${by}" r="4" fill="${actColor}" stroke="#FBFAF7" stroke-width="1.5"/>`;
+    /* 우측 끝에 가까우면 왼쪽으로 정렬해 축 숫자와 겹치지 않게 */
+    const near=bx>W-padR-26;
+    endY=(by-9<padT+9)?by+16:by-9;      /* 상단에 붙으면 점 아래로 */
+    s+=`<text x="${near?bx+5:bx}" y="${endY}" text-anchor="${near?'end':'middle'}" fill="${actColor}" font-size="11" font-weight="800" class="num" ${halo}>${ca[nAct-1]}</text>`;
+  }
+  /* 누계 계획 끝 라벨: 실적 라벨과 겹치면 위/아래로 밀어냄 */
+  let planY=yC(sp)-6;
+  if(endY!==null&&Math.abs(planY-endY)<15){
+    const up=endY-16, dn=endY+17;
+    planY=(up>=padT+9)?up:dn;           /* 위로 못 밀면 아래로 */
+  }
+  planY=Math.max(padT+9,Math.min(H-padB-4,planY));
+  s+=`<text x="${W-padR-4}" y="${planY}" text-anchor="end" fill="#6A6E73" font-size="10.5" class="num" ${halo}>${periodMode==='month'?'월':'구간'} 계획 ${sp}</text>`;
+  s+=`</svg>`;
+  document.getElementById('svgwrap').innerHTML=s;
+}
+
+/* ══════════ 지연 모델 알림 (인라인 스트립) ══════════ */
+function renderAlerts(){
+  const {rs,re,ed}=period();
+  const edLbl=ed>=rs?dstr(ed):'-';
+  const delayed=plantModels().map(m=>{
+    const cA=aR(m.id,rs,ed), cP=pR(m.id,rs,ed);
+    return {m,cA,cP,gap:cA-cP,rate:cP?Math.round(cA/cP*100):100};
+  }).filter(x=>x.gap<0).sort((a,b)=>a.gap-b.gap);
+  const crit=delayed.filter(x=>x.rate<90);      /* 지연: 진도 90% 미만 */
+  const watch=delayed.filter(x=>x.rate>=90);    /* 주의: 90~99% (소폭 미달) */
+  const strip=document.getElementById('alertStrip');
+  if(!delayed.length){
+    strip.className='alertstrip ok';
+    strip.innerHTML=`<span class="astat ok">✓ 지연 없음</span><span class="anote">전 모델이 ${edLbl}까지 누계 계획 달성</span>`;
+    return;
+  }
+  strip.className='alertstrip'+(crit.length?'':' watchonly');
+  const pill=(x,cls)=>`<button class="apill ${cls}" data-m="${x.m.id}" title="누계 실적 ${x.cA} / 계획 ${x.cP} · 진도 ${x.rate}%">
+      <i style="background:${x.m.c}"></i>${x.m.name}<b class="num">${x.gap}대</b></button>`;
+  strip.innerHTML=
+    (crit.length?`<span class="astat">⚠ 지연 ${crit.length}</span>`:'')+
+    crit.map(x=>pill(x,x.rate<80?'sev':'')).join('')+
+    (watch.length?`<span class="astat wt">주의 ${watch.length}</span>`+watch.map(x=>pill(x,'wt')).join(''):'')+
+    `<span class="anote">${edLbl} 기준 · 클릭 시 필터</span>`;
+  strip.querySelectorAll('.apill').forEach(a=>a.onclick=()=>{filter=a.dataset.m;renderAll();});
+}
+
+/* ══════════ 주차별 요약 ══════════ */
+function weeksOf(){                       /* 월요일 시작 기준 주차 자동 산출 */
+  const out=[]; let f=1,n=1;
+  for(let d=1;d<=DAYS;d++){
+    if(dowOf(d)===0||d===DAYS){ if(f<=d)out.push({n:n++,f,t:d}); f=d+1; }
+  }
+  return out;
+}
+function renderWeeks(){
+  const L=list(), {rs,re,ed}=period();
+  document.getElementById('weekNote').textContent=
+    (filter==='all'?'전체 모델':L[0].name)+` · ${dstr(rs)}~${dstr(re)} 구간 · 달성률 = 실적 ÷ 계획 (진행중 주차는 기준일까지 계획 대비)`;
+  /* 선택 구간과 겹치는 주차만, 겹치는 일자로 클립 */
+  const weeks=weeksOf().map(w=>({n:w.n,f:Math.max(w.f,rs),t:Math.min(w.t,re)})).filter(w=>w.f<=w.t);
+  const rows=weeks.map(w=>{
+    const plan=L.reduce((s,m)=>s+pR(m.id,w.f,w.t),0);        /* 주 전체 계획 */
+    const act =L.reduce((s,m)=>s+aR(m.id,w.f,w.t),0);
+    const status=w.t<=ed?'done':(w.f>ed?'todo':'now');
+    /* 판정 기준 계획: 완료 주차=주 전체, 진행중 주차=기준일까지, 예정 주차=0 */
+    const base=status==='done'?plan:status==='now'?L.reduce((s,m)=>s+pR(m.id,w.f,Math.min(w.t,ed)),0):0;
+    return {w,plan,act,status,base};
+  });
+  let h=`<thead><tr><th style="text-align:left">주차</th><th>계획</th><th>실적</th><th>차이</th><th style="text-align:left">달성률</th><th>상태</th></tr></thead><tbody>`;
+  rows.forEach(r=>{
+    const tagMap={done:['done','완료'],now:['now','진행중'],todo:['todo','예정']};
+    const [tc,tl]=tagMap[r.status];
+    const show=r.status!=='todo';
+    const rate=show&&r.base?Math.round(r.act/r.base*100):null;   /* 판정 기준 계획 대비 */
+    const gap=show?r.act-r.base:null;
+    const rc=rate===null?'':(rate>=100?'var(--good)':rate>=90?'var(--warn)':'var(--bad)');
+    const sub=r.status==='now'?`<small class="ptd">기준 ${r.base}</small>`:'';
+    h+=`<tr>
+      <td style="text-align:left">${r.w.n}주차 <span class="per num">${dstr(r.w.f)} ~ ${dstr(r.w.t)}</span></td>
+      <td class="num">${r.plan}대${sub}</td>
+      <td class="num">${show?r.act+'대':'—'}</td>
+      <td class="num wgap ${gap===null?'':gap>0?'pos':gap<0?'neg':'zero'}">${gap===null?'—':(gap>0?'+':'')+gap+'대'}</td>
+      <td style="text-align:left">${rate===null?'<span class="per">—</span>':
+        `<span class="wbar"><i style="width:${Math.min(rate,100)}%;background:${rc}"></i></span><span class="wrate num" style="color:${rc}">${rate}%</span>`}</td>
+      <td><span class="wtag ${tc}">${tl}</span></td></tr>`;
+  });
+  const tp=rows.reduce((s,r)=>s+r.plan,0), ta=rows.reduce((s,r)=>s+r.act,0);
+  const tb=rows.reduce((s,r)=>s+r.base,0);                        /* 기준일까지 계획 */
+  const trate=tb?Math.round(ta/tb*100):0, tgap=ta-tb;             /* 기준일까지 계획 대비 */
+  const trc=trate>=100?'var(--good)':trate>=90?'var(--warn)':'var(--bad)';
+  h+=`<tr class="wsum">
+    <td style="text-align:left;font-weight:800">${periodMode==='month'?'월':'구간'} 합계</td>
+    <td class="num" style="font-weight:800">${tp}대${tb!==tp?`<small class="ptd">기준 ${tb}</small>`:''}</td>
+    <td class="num" style="font-weight:800">${ta}대</td>
+    <td class="num wgap ${tgap>0?'pos':tgap<0?'neg':'zero'}" style="font-weight:800">${tgap>0?'+':''}${tgap}대</td>
+    <td style="text-align:left"><span class="wbar"><i style="width:${Math.min(trate,100)}%;background:${trc}"></i></span><span class="wrate num" style="color:${trc}">${trate}%</span></td>
+    <td></td></tr>`;
+  h+=`</tbody>`;
+  document.getElementById('wtbl').innerHTML=h;
+}
+
+/* ══════════ 데이터 테이블: 계획=입력, 실적=조회 전용 ══════════ */
+function renderTable(){
+  const editable=(tab==='plan');
+  const data=editable?cur().plan:cur().act;
+  document.getElementById('tblHint').innerHTML=editable
+   ?'셀 클릭 후 직접 수정하거나, Excel 범위 복사 → 시작 셀에 붙여넣기(Ctrl+V)가 가능합니다. 입력값은 이 컴퓨터 브라우저에만 저장되며, MES 동기화 때 계획 API 값으로 덮어써집니다.'
+   :'실적은 MES 연동으로 자동 기입되는 조회 전용 데이터입니다. 수정이 필요한 경우 상단 "수동 반영" 기능을 사용하세요.';
+  const TM=liveModels();
+  let h='<thead><tr><th>일자</th>'+TM.map(m=>`<th>${m.name}</th>`).join('')+'<th>합계</th></tr></thead><tbody>';
+  for(let d=1;d<=DAYS;d++){
+    const wk=isWknd(d)?' class="wknd"':'';
+    h+=`<tr><td${wk}>${dstr(d)} (${wd[dowOf(d)]})</td>`;
+    let rs=0;
+    TM.forEach(m=>{const v=+(data[m.id]?.[d]||0);rs+=v;
+      h+=`<td${wk}${editable?` contenteditable data-d="${d}" data-m="${m.id}"`:''} class="num">${v||''}</td>`;});
+    h+=`<td${wk} class="num">${rs||''}</td></tr>`;
+  }
+  const tots=TM.map(m=>{let s=0;for(let d=1;d<=DAYS;d++)s+=+(data[m.id]?.[d]||0);return s;});
+  h+='</tbody><tfoot><tr><td>월 합계</td>'+tots.map(t=>`<td class="num">${t}</td>`).join('')+
+     `<td class="num">${tots.reduce((a,b)=>a+b,0)}</td></tr></tfoot>`;
+  const tbl=document.getElementById('tbl');
+  tbl.innerHTML=h;
+  if(!editable)return;
+  tbl.querySelectorAll('td[contenteditable]').forEach(td=>{
+    td.oninput=()=>{const d=+td.dataset.d,m=td.dataset.m,v=parseInt(td.textContent.replace(/[^\d]/g,''))||0;
+      if(!cur().plan[m])cur().plan[m]={};
+      if(v>0)cur().plan[m][d]=v;else delete cur().plan[m][d];};
+    td.onpaste=e=>{
+      e.preventDefault();
+      const text=(e.clipboardData||window.clipboardData).getData('text');
+      const rows=text.split(/\r?\n/).filter(r=>r!=='');
+      let d0=+td.dataset.d, m0=MODELS.findIndex(m=>m.id===td.dataset.m);
+      rows.forEach((row,ri)=>{row.split('\t').forEach((cell,ci)=>{
+        const d=d0+ri,mi=m0+ci;
+        if(d<=DAYS&&mi<MODELS.length){
+          const id=MODELS[mi].id;if(!cur().plan[id])cur().plan[id]={};
+          const v=parseInt(cell.replace(/[^\d\-]/g,''))||0;
+          if(v>0)cur().plan[id][d]=v;else delete cur().plan[id][d];}
+      });});
+      save();renderAll();renderTable();flashSaved();
+    };
+  });
+}
+
+/* ══════════ TC-Stock API 연동 ══════════ */
+/* 모델명(계획 MODEL / 실적 SPEC) → 대시보드 ID 매핑 */
+const MODEL_ALIAS={
+ 's40/45xc(제품)':'s40','s40/45xc':'s40','s45xc':'s40','s40':'s40',
+ 's85xc drive chassis':'s85','s85xc':'s85','s85':'s85','weldment, drive chassis, ndl':'s85',
+ 'z40 dc':'z40','z40':'z40',
+ 'z45 dc':'z45dc','z45dc':'z45dc',
+ 'z45 osc':'z45os','z45osc':'z45os','z45 os':'z45os',
+ 'z80 drive chassis':'z80dc','z80 dc':'z80dc','z80dc':'z80dc','z80':'z80dc',
+ 'z80 rear axle':'z80ra','z80 r/a':'z80ra','z80ra':'z80ra',
+ 'z80 steer axle':'z80sa','z80 s/a':'z80sa','z80sa':'z80sa',
+ 'gs4655':'g46ch','gs4655 chassis':'g46ch','gs46 chassis':'g46ch','assy,weldment,chassis':'g46ch',
+ 'gs4655 maindeck':'g46md','gs46 maindeck':'g46md','weldment,maindeck,gs4655':'g46md',
+ 'gs4655 ext deck':'g46ed','gs4655 extension deck':'g46ed','weldment,extension deck,gs4655':'g46ed',
+};
+const aliasId=name=>MODEL_ALIAS[String(name||'').trim().toLowerCase()]||null;
+/* 품번(ITEM_CD) → 모델 id. GS4655 3종은 SPEC이 모두 'GS46'이라 품번으로만 구분된다. */
+const PN_MAP={}; MODELS.forEach(m=>{PN_MAP[String(m.pn).trim()]=m.id;});
+/* 실적/계획 1건에서 모델 id 판정: 품번 우선 → 모델명(SPEC) 보조 */
+const rowModelId=r=>PN_MAP[String(r.ITEM_CD??r.item_cd??r.품번??'').trim()]
+                 || aliasId(r.SPEC??r.spec??r.MODEL??r.model??r.모델);
+const daysInMk=mk=>new Date(yOf(mk),+mk.split('-')[1],0).getDate();
+/* 'YYYY-MM-DD…' → 대상 월(mk)의 일자(1~말일). 월 불일치·범위밖이면 null */
+const ymdToDayMk=(s,mk)=>{
+  const m=String(s||'').trim().match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+  if(!m)return null;
+  const yy=+m[1],mo=+m[2],dd=+m[3], tmo=+mk.split('-')[1];
+  return (yy===yOf(mk)&&mo===tmo&&dd>=1&&dd<=daysInMk(mk))?dd:null;
+};
+
+/* 계획 KPI 응답 → {id:{d:qty}} (대상 월 mk만) */
+function parsePlan(arr, mk){
+  mk=mk||curMonth;
+  if(!Array.isArray(arr))return null;
+  const out={}; let n=0;
+  arr.forEach(r=>{
+    const id=rowModelId(r), d=ymdToDayMk(r.PLAN_DT??r.plan_dt??r.date,mk);
+    const q=+(r.QTY??r.qty??0)||0;
+    if(id&&d!==null){ (out[id]=out[id]||{}); out[id][d]=(out[id][d]||0)+q; n++; }
+  });
+  return n?out:null;
+}
+/* 타각번호 앞 3자리 → 계획 월. '26I002JS' → '2026-09' (A=1월 … L=12월) */
+const STAMP_MON='ABCDEFGHIJKL';
+function stampYm(v){
+  const m=String(v||'').trim().toUpperCase().match(/^(\d{2})([A-Z])/);
+  if(!m)return null;
+  const i=STAMP_MON.indexOf(m[2]); if(i<0)return null;
+  return `20${m[1]}-${String(i+1).padStart(2,'0')}`;
+}
+/* 타각번호 필드명이 확정되지 않아 후보를 훑고, 없으면 값 형태로 탐색 */
+function findStamp(r){
+  const keys=['STAMP_NUM','타각번호','SERIAL','SERIAL_NO','STAMP_NO','STAMP','LOT_NO','TAG_NO','BODY_NO','ITEM_SERIAL'];
+  for(const k of keys){ for(const kk of [k,k.toLowerCase()]) if(r[kk]&&stampYm(r[kk]))return String(r[kk]); }
+  for(const v of Object.values(r)) if(typeof v==='string'&&/^\d{2}[A-L]\d{3}/i.test(v.trim()))return v.trim();
+  return null;
+}
+
+/* 실적 result 응답 → 수용접(MWD)만 집계 → {id:{d:count}} (대상 월 mk만)
+   + adv : mk에 완료됐지만 타각상 다음 달 이후 물량   {'YYYY-MM':{id:n}}
+   + carry : 전월 타각이 mk에 완료된 건(발생하면 안 되는 이월)            */
+function parseActual(arr, mk){
+  mk=mk||curMonth;
+  if(!Array.isArray(arr))return null;
+  const out={}, adv={}, carry=[]; let n=0, noStamp=0, dropped=0, unmapped=0;
+  arr.forEach(r=>{
+    const prc=(r.PRC_CD??r.prc_cd??'').toString().trim().toUpperCase();
+    const prcNm=(r.PRC_NM??r.prc_nm??'').toString();
+    if(prc!=='MWD' && !prcNm.includes('수'))return;      /* 수용접만 */
+    const st=(r.ISTATUS??r.istatus??r.상태??r.STATUS??r.status??r.PRC_STAT??'').toString().trim();
+    if(/중단|취소|폐기|삭제|보류|반려/.test(st)){ dropped++; return; }   /* 중단·취소 건만 제외 */
+    const id=rowModelId(r);
+    const d=ymdToDayMk(r.RESULT_DT_TEXT??r.result_dt??r.date??r.실적일자,mk);
+    if(d===null)return;
+    if(!id){ unmapped++; return; }              /* 대시보드 대상 모델이 아님 (예: GS46 타 기종) */
+    /* 타각번호 월이 그 대수의 귀속 월. 완료일이 아니라 타각 월로 집계한다. */
+    const sv=findStamp(r), sy=stampYm(sv);
+    if(sy&&sy!==mk){                            /* 이 달에 완료됐지만 다른 달 물량 → 이 달 실적에서 제외 */
+      (adv[sy]=adv[sy]||{}); adv[sy][id]=(adv[sy][id]||0)+1;
+      if(sy<mk)carry.push({serial:sv,id,ym:sy});
+      return;
+    }
+    if(!sy)noStamp++;                           /* 타각번호를 못 읽으면 완료월 기준으로 둔다 */
+    (out[id]=out[id]||{}); out[id][d]=(out[id][d]||0)+1; n++;
+  });
+  return n?{map:out,adv,carry,noStamp,dropped,unmapped}:null;
+}
+
+/* 원본(문자열/객체) → {kind, data}. 계획/실적 자동 판별 */
+function detect(raw){
+  let obj=raw;
+  if(typeof raw==='string'){ try{obj=JSON.parse(raw);}catch(e){return null;} }
+  if(!Array.isArray(obj))return null;
+  const s=obj.find(x=>x&&typeof x==='object')||{};
+  if('PRC_CD' in s || 'SPEC' in s || 'RESULT_DT_TEXT' in s) return {kind:'act', obj};
+  if('PLAN_DT' in s || 'QTY' in s || 'PLAN_MONTH' in s)     return {kind:'plan', obj};
+  return null;
+}
+
+/* 계획/실적 반영 — 대상 월(mk) 전량 갱신 (렌더는 호출부에서) */
+function applyPlanTo(mk,map){
+  const M=state.months[mk]; if(!M)return;
+  M.plan={}; MODELS.forEach(m=>{ M.plan[m.id]={}; });
+  Object.entries(map).forEach(([id,days])=>{ M.plan[id]=Object.assign({},days); });
+  save();
+}
+function applyActualTo(mk,res){
+  const M=state.months[mk]; if(!M)return;
+  const map=res&&res.map?res.map:res;
+  M.act={}; MODELS.forEach(m=>{ M.act[m.id]={}; });
+  Object.entries(map||{}).forEach(([id,days])=>{ M.act[id]=Object.assign({},days); });
+  M.adv=(res&&res.adv)||{};                 /* 이 달에 만든 차월 이후 물량 */
+  M.carry=(res&&res.carry)||[];             /* 이월 경고 */
+  save();
+}
+/* 현재 월 반영 (수동 붙여넣기용) */
+function applyPlan(map){ applyPlanTo(curMonth,map); renderAll();renderTable(); }
+function applyActual(map){ applyActualTo(curMonth,map); renderAll();renderTable(); }
+/* 붙여넣기/단일 원본 반영 → 반영 건수 */
+function applyMesData(raw){
+  const det=detect(raw); if(!det)return 0;
+  if(det.kind==='plan'){ const mp=parsePlan(det.obj,curMonth); if(!mp)return 0; applyPlan(mp);
+    return Object.values(mp).reduce((s,d)=>s+Object.keys(d).length,0); }
+  const ma=parseActual(det.obj,curMonth); if(!ma)return 0; applyActual(ma);
+  return Object.values(ma.map).reduce((s,d)=>s+Object.values(d).reduce((a,b)=>a+b,0),0);
+}
+
+function mesLog(msg){document.getElementById('mesLog').innerHTML=msg;}
+function mesStatus(cls,txt){const s=document.getElementById('mesStat');s.className='messtat '+cls;s.textContent=txt;}
+let mesTimer=null;
+const subMonth=(u,fmt)=>(u||'').replace(/\{month\}/g, fmt);       /* fmt: 'YYYYMM' or 'YYYY-MM' */
+const fetchJson=async u=>{ const res=await fetch(u,{cache:'no-store'});
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  const ct=res.headers.get('content-type')||'';
+  return ct.includes('json')?await res.json():JSON.parse(await res.text()); };
+
+async function syncMonth(mk, quiet){
+  const pu=subMonth(state.mes.planUrl, mk.replace('-',''));   /* 계획: YYYYMM */
+  const au=subMonth(state.mes.actUrl,  mk);                   /* 실적: YYYY-MM */
+  if(!pu&&!au)return {done:[],err:'URL 미설정'};
+  const done=[]; let err='';
+  try{
+    if(pu){ let raw;
+      try{ raw=await fetchJson(pu); }
+      catch(e1){ /* 서버가 YYYY-MM 형식을 요구하는 경우 자동 재시도 */
+        const alt=subMonth(state.mes.planUrl, mk);
+        if(alt===pu)throw e1;
+        raw=await fetchJson(alt);
+      }
+      const mp=parsePlan(raw,mk);
+      if(mp){applyPlanTo(mk,mp);done.push(`계획 ${Object.values(mp).reduce((s,d)=>s+Object.keys(d).length,0)}건`);}
+      else done.push('계획 해당월 없음(유지)'); }   /* 빈 응답이면 기존 계획 보존 */
+  }catch(e){err+=`계획 API 오류(${e.message}) `;}
+  try{
+    if(au){ const ma=parseActual(await fetchJson(au),mk);
+      if(ma){applyActualTo(mk,ma);
+        const tot=Object.values(ma.map).reduce((s,d)=>s+Object.values(d).reduce((a,b)=>a+b,0),0);
+        const advN=Object.values(ma.adv).reduce((s,t)=>s+Object.values(t).reduce((a,b)=>a+b,0),0);
+        let msg=`실적 ${tot}대`;
+        if(advN)msg+=` (차월분 선행 ${advN}대 제외)`;
+        if(ma.carry.length)msg+=` · 이월 의심 ${ma.carry.length}건`;
+        if(ma.carry.length)0;
+        if(ma.dropped)msg+=` · 미완료 제외 ${ma.dropped}건`;
+        if(ma.unmapped)msg+=` · 대상 외 모델 ${ma.unmapped}건`;
+        if(ma.noStamp)msg+=` · 타각번호 없음 ${ma.noStamp}건`;
+        done.push(msg);}
+      else done.push('실적 해당월 없음(유지)'); }   /* 빈 응답이면 기존 실적 보존 */
+  }catch(e){err+=`실적 API 오류(${e.message}) `;}
+  return {done,err};
+}
+
+async function mesSync(){
+  /* 현재 보고 있는 월 + (다르면) 오늘 날짜의 월을 함께 동기화 */
+  const todayMk=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`;
+  const prevOf=mk=>{const [y,m]=mk.split('-').map(Number);return m>1?`${y}-${String(m-1).padStart(2,'0')}`:`${y-1}-12`;};
+  /* 전월도 함께 받아야 "전월에 선행 생산된 이번 달 물량"을 계산할 수 있다 */
+  const targets=[];
+  [prevOf(curMonth),curMonth,todayMk,prevOf(todayMk)].forEach(mk=>{
+    if(state.months[mk] && !targets.includes(mk)) targets.push(mk);
+  });
+  const fixed=readInputs();
+  if(fixed)mesLog('URL의 고정 월을 <b>{month}</b>로 자동 변경했습니다. 이제 선택한 월에 맞춰 조회됩니다.');
+  if(!state.mes.planUrl&&!state.mes.actUrl){mesStatus('err','URL 미설정');mesLog('계획·실적 API URL을 입력한 뒤 동기화하세요.');return;}
+  mesStatus('on','동기화 중…');
+  let allErr='', parts=[];
+  for(const mk of targets){
+    const {done,err}=await syncMonth(mk);
+    if(err)allErr+=err;
+    if(done.length)parts.push(`${mLabel(mk)} ${done.join(' · ')}`);
+  }
+  state.mes.last=new Date().toISOString();save();
+  renderAll();renderTable();
+  if(allErr){mesStatus('err','연동 오류');
+    mesLog(`${allErr}· URL/네트워크/CORS를 확인하세요.${parts.length?' (반영: '+parts.join(' / ')+')':''}`);}
+  else{mesStatus(state.mes.enabled?'on':'off',state.mes.enabled?'연동 중':'연동 대기');
+    mesLog(`마지막 동기화: <b>${new Date().toLocaleString('ko-KR')}</b> · ${parts.join(' / ')} 반영 완료`);}
+}
+/* 월이 고정된 URL(plan_month=2026-08 등)을 {month} 형태로 자동 정규화.
+   고정돼 있으면 선택 월을 바꿔도 같은 달만 조회되어 선행 생산 판별이 불가능하다. */
+function normUrl(u){
+  return String(u||'').replace(/((?:plan_)?month=)(\d{4}-?\d{2})(?![\d-])/gi, '$1{month}');
+}
+function readInputs(){
+  const p0=document.getElementById('planUrl').value.trim();
+  const a0=document.getElementById('actUrl').value.trim();
+  const p1=normUrl(p0), a1=normUrl(a0);
+  if(p1!==p0) document.getElementById('planUrl').value=p1;
+  if(a1!==a0) document.getElementById('actUrl').value=a1;
+  state.mes.planUrl=p1; state.mes.actUrl=a1;
+  state.mes.interval=+document.getElementById('mesInterval').value;
+  save();
+  if(p1!==(BASE.planUrl||'')||a1!==(BASE.actUrl||'')||state.mes.interval!==BASE.interval){
+    BASE.planUrl=p1;BASE.actUrl=a1;BASE.interval=state.mes.interval;
+    TCA.sb.from('app_docs').select('revision').eq('id','mes.base').maybeSingle()
+      .then(({data})=>TCA.sb.rpc('save_doc',{p_id:'mes.base',p_data:BASE,p_expected:data?data.revision:0}))
+      .then(r=>{if(r&&r.error)console.error(r.error);});
+  }
+  return (p1!==p0||a1!==a0);
+}
+function mesStart(){
+  clearInterval(mesTimer);
+  mesTimer=setInterval(mesSync,state.mes.interval*1000);
+  state.mes.enabled=true;save();
+  mesStatus('on','연동 중');
+  document.getElementById('mesToggle').textContent='연동 중지';
+  mesSync();
+}
+function mesStop(){
+  clearInterval(mesTimer);mesTimer=null;
+  state.mes.enabled=false;save();
+  mesStatus('off','연동 대기');
+  document.getElementById('mesToggle').textContent='연동 시작';
+}
+/* ══════════ 진단: API 응답 구조를 그대로 보여준다 ══════════ */
+async function mesDiagnose(){
+  readInputs();
+  const box=document.getElementById('mesDiag2');
+  box.style.display='block';
+  const L=[];
+  const say=s=>{L.push(s);box.innerHTML=L.join('\n');};
+  const prevOf=mk=>{const [y,m]=mk.split('-').map(Number);return m>1?`${y}-${String(m-1).padStart(2,'0')}`:`${y-1}-12`;};
+  const months=[prevOf(curMonth),curMonth];
+
+  say(`<b>■ 진단 시작</b>  브라우저 시각 ${new Date().toLocaleString('ko-KR')}`);
+  say(`선택 월: ${curMonth} / 함께 확인할 전월: ${months[0]}`);
+  if(!/\{month\}/.test(state.mes.actUrl||'')){
+    say(`<b>주의</b>: 실적 URL에 {month}가 없어 월이 고정되어 있습니다. 전월 데이터를 못 읽어 선행 생산 판별이 불가합니다.`);
+    say(`  → 실적 URL 끝을 month={month} 로 바꾸면 선택 월에 맞춰 자동 조회됩니다.`);
+  }
+  say('');
+
+  for(const mk of months){
+    const mk2=mk.replace('-','');
+    say(`<b>── ${mk} 실적 API ──</b>`);
+    const url=subMonth(state.mes.actUrl, mk);
+    say(`요청: ${url}`);
+    let raw;
+    try{ raw=await fetchJson(url); }
+    catch(e){ say(`<b>실패</b>: ${e.message}`); say('  → CORS 차단이면 브라우저 콘솔(F12)에 Access-Control 오류가 함께 뜹니다.'); say(''); continue; }
+
+    const arr=Array.isArray(raw)?raw:(raw&&Array.isArray(raw.data)?raw.data:(raw&&Array.isArray(raw.list)?raw.list:null));
+    if(!arr){ say(`응답이 배열이 아님. 최상위 키: ${Object.keys(raw||{}).join(', ')}`); say(`샘플: ${JSON.stringify(raw).slice(0,300)}`); say(''); continue; }
+    say(`건수: <b>${arr.length}</b>`);
+    if(!arr.length){ say(''); continue; }
+
+    say(`필드명: ${Object.keys(arr[0]).join(', ')}`);
+    say(`첫 레코드: ${JSON.stringify(arr[0]).slice(0,400)}`);
+
+    const cnt=(f)=>{const m={};arr.forEach(r=>{const v=f(r);m[v]=(m[v]||0)+1;});
+      return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>`${k||'(빈값)'}=${v}`).join(', ');};
+    say(`공정(PRC_CD): ${cnt(r=>r.PRC_CD??r.prc_cd??r.공정??'')}`);
+    say(`상태(ISTATUS): ${cnt(r=>r.ISTATUS??r.istatus??r.상태??r.STATUS??'')}`);
+    say(`모델(SPEC): ${cnt(r=>r.SPEC??r.spec??r.MODEL??r.model??r.모델??'')}`);
+
+    const mwd=arr.filter(r=>{const p=(r.PRC_CD??r.prc_cd??'').toString().trim().toUpperCase();
+      const n=(r.PRC_NM??r.prc_nm??r.공정??'').toString(); return p==='MWD'||n.includes('수');});
+    say(`수용접 대상: <b>${mwd.length}</b>건`);
+
+    let ok=0,ng=[];
+    mwd.forEach(r=>{ const s=findStamp(r); if(s&&stampYm(s))ok++; else ng.push(r); });
+    say(`타각번호 인식: <b>${ok}</b>건 / 실패 ${ng.length}건`);
+    if(ng.length) say(`  실패 샘플: ${JSON.stringify(ng[0]).slice(0,300)}`);
+
+    const bad=[...new Set(mwd.filter(r=>!rowModelId(r))
+      .map(r=>`${r.SPEC??r.spec??''}`))];
+    if(!bad.length) say('모델 매핑 실패: 없음');
+    else{
+      say(`<b>모델 매핑 실패(대시보드 대상 외): ${bad.length}종</b>`);
+      bad.forEach(sp=>{
+        const rs=mwd.filter(r=>(r.SPEC??r.spec??'')===sp);
+        const s=rs[0]||{};
+        const codes=[...new Set(rs.map(r=>r.ITEM_CD??''))].join('/');
+        const names=[...new Set(rs.map(r=>r.ITEM_NM??''))].join(' | ');
+        say(`  SPEC="${sp}"  ${rs.length}건  품번=${codes}  품목명=${names}`);
+        say(`    타각 예: ${rs.slice(0,3).map(r=>r.STAMP_NUM).join(', ')}  오더=${s.PRODT_ORDER_NO||''}`);
+      });
+    }
+
+    const res=parseActual(arr,mk);
+    if(!res){ say('집계 결과: <b>0대</b> (완료일시가 이 월이 아니거나 매핑 실패)'); }
+    else{
+      const tot=Object.values(res.map).reduce((s,d)=>s+Object.values(d).reduce((a,b)=>a+b,0),0);
+      say(`집계 결과: <b>${tot}대</b>`);
+      const advN=Object.entries(res.adv).map(([t,o])=>`${t}→${Object.entries(o).map(([i,n])=>i+':'+n).join(',')}`).join(' | ');
+      say(`선행(차월 이후 물량): ${advN||'없음'}`);
+      say(`이월 의심: ${res.carry.length}건 / 타각없음 ${res.noStamp}건 / 미완료 제외 ${res.dropped}건`);
+    }
+    say('');
+  }
+
+  say('<b>── 저장된 선행 정보 ──</b>');
+  Object.entries(state.months).forEach(([k,M])=>{
+    if(M&&M.adv&&Object.keys(M.adv).length) say(`${k}.adv = ${JSON.stringify(M.adv)}`);
+  });
+  if(!PLAN_ADJ)buildPlanAdj();
+  say(`현재 화면(${curMonth}) 전월 선행 반영: ${JSON.stringify(ADV_E)} / 차월 완료 반영: ${JSON.stringify(ADV_L)}`);
+  say('<b>■ 진단 끝</b>  이 내용을 그대로 복사해 공유해 주세요.');
+}
+document.getElementById('mesDiag').onclick=mesDiagnose;
+document.getElementById('mesToggle').onclick=()=>{ readInputs(); state.mes.enabled?mesStop():mesStart(); };
+document.getElementById('mesOnce').onclick=()=>{ readInputs(); mesSync(); };
+document.getElementById('mesApply').onclick=()=>{
+  const n=applyMesData(document.getElementById('mesPaste').value);
+  if(n>0){const s=document.getElementById('mesApplied');s.classList.add('show');setTimeout(()=>s.classList.remove('show'),1800);
+    document.getElementById('mesPaste').value='';}
+  else alert('인식 가능한 계획/실적 JSON이 아닙니다. 응답 원문을 그대로 붙여넣어 주세요.');
+};
+/* 저장된 연동 설정 복원 */
+document.getElementById('planUrl').value=state.mes.planUrl||'';
+document.getElementById('actUrl').value=state.mes.actUrl||'';
+document.getElementById('mesInterval').value=String(state.mes.interval||300);
+if(state.mes.last)mesLog(`마지막 동기화: <b>${new Date(state.mes.last).toLocaleString('ko-KR')}</b>`);
+/* 실제 자동 연동 시작은 최초 렌더 이후(파일 하단)에서 수행 */
+
+/* ══════════ 버튼/탭 ══════════ */
+function flashSaved(){const s=document.getElementById('savedMsg');s.classList.add('show');setTimeout(()=>s.classList.remove('show'),1800);}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  tab=t.dataset.t;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
+  renderTable();});
+document.getElementById('saveBtn').onclick=()=>{save();renderAll();renderTable();flashSaved();};
+document.getElementById('resetBtn').onclick=()=>{if(confirm('초기 데이터(6·7월 계획 및 실적)로 복원하시겠습니까? MES 연동 설정은 유지됩니다.')){const mes=state.mes;state=initState();state.mes=mes;save();renderAll();renderTable();}};
+document.getElementById('clearBtn').onclick=()=>{if(confirm(`${mLabel(curMonth)} 계획·실적 데이터를 모두 지우시겠습니까? (다른 월과 MES 설정은 유지됩니다)`)){state.months[curMonth]={plan:{},act:{}};save();renderAll();renderTable();}};
+
+/* ══════════ 기간 조회 컨트롤 ══════════ */
+const d2day=v=>{ /* 'YYYY-MM-DD' → 선택 월 일자, 범위 밖이면 클램프 */
+  const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(!m)return null;
+  const mo=+m[2],dd=+m[3];
+  if(mo<mNum())return 1; if(mo>mNum())return DAYS;
+  return Math.min(DAYS,Math.max(1,dd));
+};
+/* 월 전환 */
+function setMonth(mk){
+  if(!state.months[mk])return;
+  curMonth=mk; DAYS=daysOf(mk); PLAN_ADJ=null;
+  if(filter!=='all'&&!liveModels().some(m=>m.id===filter))filter='all';
+  rangeFrom=1; rangeTo=Math.max(1,baseDay());
+  syncDateInputs();
+  document.getElementById('mPrev').disabled = MONTH_KEYS.indexOf(mk)<=0;
+  document.getElementById('mNext').disabled = MONTH_KEYS.indexOf(mk)>=MONTH_KEYS.length-1;
+  document.getElementById('mLabel').textContent = mLabel(mk);
+  document.getElementById('periodTitle').textContent = (periodMode==='range')?mLabel(mk)+' (기간)':mLabel(mk);
+  renderAll(); renderTable();
+}
+function syncDateInputs(){
+  const f=document.getElementById('dFrom'), t=document.getElementById('dTo');
+  f.min=t.min=iso(1); f.max=t.max=iso(DAYS);
+  f.value=iso(rangeFrom); t.value=iso(Math.min(rangeTo,DAYS));
+}
+function shiftMonth(step){
+  const i=MONTH_KEYS.indexOf(curMonth)+step;
+  if(i>=0&&i<MONTH_KEYS.length)setMonth(MONTH_KEYS[i]);
+}
+document.getElementById('mPrev').onclick=()=>shiftMonth(-1);
+document.getElementById('mNext').onclick=()=>shiftMonth(1);
+function setMode(mode){
+  periodMode=mode;
+  document.getElementById('segMonth').classList.toggle('on',mode==='month');
+  document.getElementById('segRange').classList.toggle('on',mode==='range');
+  const dis=(mode==='month');
+  ['dFrom','dTo','btnQuery'].forEach(id=>document.getElementById(id).disabled=dis);
+  document.getElementById('periodTitle').textContent= mode==='month'?mLabel(curMonth):mLabel(curMonth)+' (기간)';
+  renderAll();
+}
+document.getElementById('segMonth').onclick=()=>setMode('month');
+document.getElementById('segRange').onclick=()=>setMode('range');
+document.getElementById('btnQuery').onclick=()=>{
+  let f=d2day(document.getElementById('dFrom').value);
+  let t=d2day(document.getElementById('dTo').value);
+  if(f===null||t===null){alert('조회 기간을 올바르게 선택해 주세요.');return;}
+  if(f>t){[f,t]=[t,f];   /* 역순 입력 보정 */
+    document.getElementById('dFrom').value=iso(f);
+    document.getElementById('dTo').value=iso(t);}
+  rangeFrom=f;rangeTo=t;renderAll();
+};
+
+/* ══════════ 렌더 ══════════ */
+function renderAll(){renderChips();renderKpis();renderAlerts();renderGrid();renderChart();renderWeeks();renderAdvSum();}
+setMonth(curMonth);
+/* 페이지 로드 시 자동 연동: 저장된(기본 ON) 설정이면 즉시 1회 동기화 후 주기 갱신 */
+if(state.mes.enabled&&(state.mes.planUrl||state.mes.actUrl))mesStart();
+})();
+</script>
+</body>
+</html>
