@@ -9,10 +9,7 @@
 <style>
 /* 업체별 월 마감 — 자료는 모두 로그인 뒤 Supabase(app_docs: close.vendor)에서 읽는다 */
 .page{max-width:none}
-.cl-nav{display:inline-flex;border:1px solid var(--ink2);background:var(--card);height:30px;align-items:center}
-.cl-nav button{width:28px;height:28px;border:0;background:none;font-size:16px;font-weight:800}
-.cl-nav button:hover:not(:disabled){background:var(--panel)}.cl-nav button:disabled{opacity:.25}
-.cl-nav b{min-width:104px;text-align:center;font-size:13.5px}
+#selM,#selV{min-width:132px;font-weight:600}
 .cl-head{display:flex;align-items:center;gap:22px;background:var(--card);border:1px solid var(--rule);border-left:6px solid var(--ink);padding:14px 18px;margin-bottom:14px;flex-wrap:wrap}
 .cl-head .amt{font-size:12px;color:var(--steel)}
 .cl-head .amt b{display:block;font:700 27px/1.15 var(--font-n);letter-spacing:-1px;color:var(--ink)}
@@ -58,18 +55,19 @@ table.t td.z{color:#A3A6A9}
 .q-sum div{flex:1;min-width:210px;border:1px solid var(--rule);border-left:4px solid var(--ok);padding:7px 12px;font-size:12px;color:#3A3F45}
 .q-sum div.w{border-left-color:var(--warn)}.q-sum div.i{border-left-color:var(--steel)}
 .q-sum b{display:block;font-size:13.5px;color:var(--ink)}
+table.t .ir{display:block;color:var(--accent);font-size:11px}
 table.t .gl{border-left:1.5px solid var(--ink2)}
 .q-list{margin:10px 0 0;padding:0;list-style:none;font-size:12.5px}
 .q-list li{padding:6px 0;border-top:1px solid var(--rule2)}.q-list .sg{margin-right:8px}
 table.t th.on,table.t td.on{background:#FFF1C2}
 @media(max-width:1180px){.cl-two,.cl-two.b,.cl-d{grid-template-columns:minmax(0,1fr)}}
-@media print{.bar .btn,.cl-nav button,.cl-tabs{display:none}.card{break-inside:avoid}.scroll{max-height:none;overflow:visible}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+@media print{.bar .btn,.cl-tabs{display:none}.card{break-inside:avoid}.scroll{max-height:none;overflow:visible}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
 </head>
 <body>
 <div class="page" id="page">
   <div class="bar"><h1>업체별 월 마감</h1>
-    <span class="cl-nav"><button type="button" id="prev" aria-label="이전 달">‹</button><b id="mlb">—</b><button type="button" id="next" aria-label="다음 달">›</button></span>
+    <select id="selM" aria-label="정산 월" disabled><option>불러오는 중</option></select><select id="selV" aria-label="업체" disabled><option value="">전체 업체</option></select>
     <span class="meta">사내 협력사 정산 · 공급가액 기준(부가세 별도)</span><span class="sp"></span>
     <button class="btn" id="xls" type="button">엑셀 받기</button><button class="btn" id="prt" type="button">인쇄</button>
     <button class="btn pri" id="up" type="button">마감 파일 올리기</button></div>
@@ -86,6 +84,6 @@ table.t th.on,table.t td.on{background:#FFF1C2}
 <script src="js/common.js"></script>
 <script src="js/pj-core.js?v=1216b"></script>
 <script src="js/close-parse.js?v=1216b"></script>
-<script src="js/close-view.js?v=1216d"></script>
+<script src="js/close-view.js?v=1216e"></script>
 </body>
 </html>
