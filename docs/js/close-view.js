@@ -152,7 +152,7 @@
       r.map(o => '<tr><td><b>' + esc(o.n) + '</b></td>' + STG.map(([k]) => o[k] ? td(won(o[k].b), 'gl') + td(won(o[k].a)) + '<td class="c">' + dt(o[k].d) + '</td>' : '<td class="c z gl" colspan="3">업체 파일 없음</td>').join('') + td(won(o.pack || 0), 'gl') + td(o.dp == null ? '-' : o.dp ? sgn(o.dp) : '0') + td(won((o.pack || 0) * o.pr)) + '</tr>').join('') +
       '<tr class="sum"><td>합계</td>' + STG.map(([k]) => td(won(tot(k, 'b')), 'gl') + td(won(tot(k, 'a'))) + '<td class="c">' + (tot(k, 'd') ? (tot(k, 'd') > 0 ? '+' : '−') + Math.abs(tot(k, 'd')) : '0') + '</td>').join('') + td(won(pk), 'gl') + td(dp == null ? '-' : dp ? sgn(dp) : '0') + td(won(pa)) + '</tr></tbody></table></div>' +
       (H.length ? '<ul class="q-list">' + H.map(g => '<li>' + (g.sum ? '<span class="sg wip">확인 필요</span>' : '<span class="sg ok">누계 일치</span>') + '<b>' + esc(g.n) + ' ' + g.t + '</b> (' + esc(g.v) + ') ' + g.l.join(', ') + '대 — ' + (g.sum ? '그해 누계로 ' + Math.abs(g.sum) + '대 ' + (g.sum > 0 ? '더 정산됨' : '덜 정산됨') + ' (약 ' + won(Math.abs(g.sum) * g.pr) + '원)' : '달만 다르게 잡혔고 합치면 같습니다') + '</li>').join('') + '</ul>' : '<div class="note">' + M.slice(0, 4) + '년에는 모델별 대수 차이가 없습니다.</div>') +
-      '<div class="note">차이 = 정산 − 공정현황. 작업한 뒤 폐기된 호기는 정산 대상이라 포함했습니다. 포장은 포장 개수가 아니라 출하 대수(백쉽 재출하 포함)로 정산하는 기준입니다. 공정현황에 없는 모델은 대조하지 않습니다.</div>';
+      '<div class="note">차이 = 정산 − 공정현황. 작업한 뒤 폐기된 호기는 정산 대상이라 포함했습니다. 포장은 포장 개수가 아니라 출하 대수(백쉽 재출하 포함)로 정산하는 기준입니다. 공정현황에 없는 모델은 다른 담당자의 실적을 근거로 정산하므로 여기서 대조하지 않습니다. 가공 업체는 전량 서브품 가공이라 대조 대상이 아닙니다.</div>';
   }
 
   function chart() {
