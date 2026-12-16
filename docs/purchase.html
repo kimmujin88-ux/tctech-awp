@@ -291,6 +291,10 @@ tr.sel td{background:#EDF3F9}
 .ctab .xph{color:#A6B0BA}
 .ctab td.xmemo{color:var(--warn);font-size:11px;white-space:normal;min-width:140px}
 .ctab td.xdel{width:44px}
+/* 단가표 — 열 폭 고정, 머리글과 값의 정렬을 맞춘다 */
+#xgrid th,#xgrid td{padding:5px 10px;line-height:1.45;vertical-align:middle}
+#xgrid col.k-no{width:52px}#xgrid col.k-pn{width:96px}#xgrid col.k-per{width:84px}#xgrid col.k-price,#xgrid col.k-amt{width:112px}#xgrid col.k-del{width:60px}
+#xgrid td.xmemo{min-width:110px}
 /* ---------- SCR-023 발주서 PDF 등록 ---------- */
 .pdrop{border:1.5px dashed #AFC0CF;border-radius:6px;background:#fff;padding:12px 16px;margin-bottom:16px;font-size:11.5px;color:var(--steel);transition:.13s}
 .pdrop b{color:var(--ink);margin-right:8px;font-size:12.5px}
@@ -813,7 +817,7 @@ tr.sel td,table.lg tr.sel td{background:#FFF1C2}
 .xt li{display:grid;grid-template-columns:62px minmax(0,1fr) 12px;gap:10px;align-items:center;padding:9px 4px;border-top:1px solid #E7E4DC;cursor:pointer}
 .xt li>.xb{justify-self:start}
 .xt b{display:block;font-size:13.5px;color:var(--ink)}.xt span:not(.xb){font-size:12px;color:#4A4F55;word-break:keep-all}.xt em{font-style:normal;color:var(--steel)}
-.xe{padding:36px 0;text-align:center;color:var(--steel);font-size:13px}
+.xw .xnone{padding:36px 0;text-align:center;color:var(--steel);font-size:13px}
 .xtb{width:100%;border-collapse:collapse;font-size:12.5px}
 .xtb th{background:var(--panel);color:#2B3036;font-size:12px;font-weight:700;padding:6px 8px;text-align:left;border:0;border-bottom:1.5px solid #2B3036;white-space:nowrap;position:static}
 .xtb td{padding:8px;border:0;border-bottom:1px solid #E7E4DC;white-space:nowrap}
@@ -2349,7 +2353,7 @@ function dashExec(D,s){
   if(s7.length) T.push(['info',`7일 안 납기 잔량 ${won(sum(s7,x=>x.q))}대`,`${md(TODAY)}~${md(end7)} · ${eok(sum(s7,x=>x.a))}원 · ${s7.length}개 모델`,'scr:precon']);
   if(D.cur0&&earlyQ>0) T.push(['info',`납기보다 먼저 입고 ${won(earlyQ)}대`,'지연 위험은 낮지만 보관 공간과 매입 시점 확인','list:early']);
   const todo=`<article class="dc"><header><div><h3>확인할 일</h3><p>급한 순서 · 누르면 해당 화면으로</p></div></header>
-    ${T.length?`<ol class="xt">${T.slice(0,5).map(([l,t,d,go])=>`<li data-dgo="${go}" tabindex="0">${xBadge(l,l==='info'?'참고':(l==='warn'?'확인':''))}<div><b>${t}</b><span>${d}</span></div><em>›</em></li>`).join('')}</ol>`:'<div class="xe">확인할 일이 없습니다</div>'}</article>`;
+    ${T.length?`<ol class="xt">${T.slice(0,5).map(([l,t,d,go])=>`<li data-dgo="${go}" tabindex="0">${xBadge(l,l==='info'?'참고':(l==='warn'?'확인':''))}<div><b>${t}</b><span>${d}</span></div><em>›</em></li>`).join('')}</ol>`:'<div class="xnone">확인할 일이 없습니다</div>'}</article>`;
 
   /* 업체별 · 모델별 — 표로 */
   const bar=(r,p)=>`<span class="xr"><i style="width:${Math.min(100,r)}%"></i>${p==null?'':`<u style="left:${Math.min(100,p)}%"></u>`}</span><b>${r}%</b>`;
@@ -2363,7 +2367,7 @@ function dashExec(D,s){
     <table class="xtb">${thd('업체')}<tbody>${vs.map(x=>row(vShort(x.v),'',x.l,`data-xv="${x.v.code}"`)).join('')}</tbody></table></article>`;
   const mt=`<article class="dc"><header><div><h3>미입고 금액 상위 모델</h3><p>상위 ${Math.min(5,remM.length)}개가 미입고의 ${pct1(sum(remM.slice(0,5),m=>m.remAmt),D.remAmt)}%</p></div>
       <button class="btn sm noprint" data-dpage="rank">전체 모델</button></header>
-    ${remM.length?`<table class="xtb">${thd('모델')}<tbody>${remM.slice(0,5).map(m=>row(m.b.label,vShort(m.v),D.os.filter(o=>o.bom===m.b.id),`data-lbom="${m.b.id}"`)).join('')}</tbody></table>`:'<div class="xe">미입고가 없습니다</div>'}</article>`;
+    ${remM.length?`<table class="xtb">${thd('모델')}<tbody>${remM.slice(0,5).map(m=>row(m.b.label,vShort(m.v),D.os.filter(o=>o.bom===m.b.id),`data-lbom="${m.b.id}"`)).join('')}</tbody></table>`:'<div class="xnone">미입고가 없습니다</div>'}</article>`;
   return `<div class="xw">${head}${kpis}<div class="xg a">${chart}${todo}</div><div class="xg b">${vt}${mt}</div>
     <p class="xn">판정 기준 — 지연: 납기일이 지났는데 덜 들어온 라인이 있음 · 주의: 금액 불일치, 지난달 미마감, 2일 안 납기인데 입고 0대 · 금액은 발주서 단가 기준</p></div>`;
 }
@@ -2602,7 +2606,7 @@ VIEWS.order = function(){
       <div class="field"><label>발주단가</label><input class="num" id="o-price" placeholder="현재 단가표"></div>
       <div class="field"><label>확정 여부</label><select id="o-st"><option>확정</option><option>미확정</option></select></div>
       <div class="field"><label>발주일자</label><input type="date" id="o-od" value="${TODAY}"></div>
-      <div class="field"><label>발주 담당</label><select id="o-mgr">${BUYER.mgrs.map(m=>`<option>${m.name}</option>`).join('')}</select></div>
+      <div class="field"><label>발주 담당</label><select id="o-mgr">${BUYER.mgrs.map(m=>`<option>${esc(m.name)}</option>`).join('')}</select></div>
       <button class="btn solid" data-act="oadd">발주 추가</button></div>`:'';
 
   const filt = vl.length>1 ? `<div class="field"><label>업체</label><select class="btn" id="oVsel" style="padding:6px 9px">
@@ -2633,7 +2637,7 @@ VIEWS.orddoc = function(){
   const vl=VENDORS.filter(v=>BOMS.some(b=>b.vendor===v.code));
   if(!s.dv) s.dv = vl[0].code;
   if(!s.dm) s.dm = s.oMonth==='ALL' ? (oMonths()[0]||'2026-09') : s.oMonth;
-  if(!s.dmgr) s.dmgr = BUYER.mgrs[1].name;
+  if(!s.dmgr) s.dmgr = BUYER.mgrs[0].name;
   if(!s.dod) s.dod = TODAY;
   const v=vOf(s.dv);
   const nextM=(m=>{const d=new Date(m+'-01');d.setMonth(d.getMonth()+1);return d.toISOString().slice(0,7);})(s.dm);
@@ -2666,7 +2670,7 @@ VIEWS.orddoc = function(){
       ${oMonths().map(m=>`<option value="${m}" ${m===s.dm?'selected':''}>${ymL(m)}</option>`).join('')}</select></div>
     <div class="field"><label>발주일자</label><input type="date" id="d-od" value="${s.dod}"></div>
     <div class="field"><label>발주 담당</label><select class="btn" id="d-mgr" style="padding:6px 9px">
-      ${BUYER.mgrs.map(m=>`<option ${m.name===s.dmgr?'selected':''}>${m.name}</option>`).join('')}</select></div>
+      ${BUYER.mgrs.map(m=>`<option ${m.name===s.dmgr?'selected':''}>${esc(m.name)}</option>`).join('')}</select></div>
     <button class="btn solid" data-act="print">인쇄 · PDF 저장</button>`;
 
   const mgr=BUYER.mgrs.find(m=>m.name===s.dmgr)||BUYER.mgrs[0];
@@ -2675,11 +2679,11 @@ VIEWS.orddoc = function(){
       <div class="brand">주식회사 티시테크</div>
       <h1>${s.dm.slice(0,4)}년 ${+s.dm.slice(5)}월 절단품 발주서</h1>
       <table><tbody>
-        <tr><th rowspan="4" style="width:36px">발<br>주<br>처</th><th style="width:82px">회사명</th><td style="width:210px">${BUYER.name}</td>
+        <tr><th rowspan="4" style="width:36px">발<br>주<br>처</th><th style="width:82px">회사명</th><td style="width:210px">${esc(BUYER.name)}</td>
             <th style="width:70px">담당자</th><td>${mgr.name}</td></tr>
-        <tr><th>사업자번호</th><td class="num">${BUYER.biz}</td><th>연락처</th><td class="num">${mgr.tel}</td></tr>
-        <tr><th>대표자</th><td>${BUYER.ceo}</td><th>발주일자</th><td class="num">${s.dod}</td></tr>
-        <tr><th>주소</th><td colspan="3">${BUYER.addr}</td></tr>
+        <tr><th>사업자번호</th><td class="num">${esc(BUYER.biz)}</td><th>연락처</th><td class="num">${esc(mgr.tel)}</td></tr>
+        <tr><th>대표자</th><td>${esc(BUYER.ceo)}</td><th>발주일자</th><td class="num">${s.dod}</td></tr>
+        <tr><th>주소</th><td colspan="3">${esc(BUYER.addr)}</td></tr>
       </tbody></table>
       <table><tbody>
         <tr><th rowspan="4" style="width:36px">수<br>신<br>처</th><th style="width:82px">회사명</th><td style="width:210px">${v.name}</td>
@@ -3360,7 +3364,7 @@ VIEWS.bom = function(){
     <div class="cbar noprint"><span id="cselInfo"></span><span class="note">${ed
       ?'더블클릭 · Enter · 바로 입력으로 수정 · 엑셀에서 복사한 범위를 Ctrl+V · Ctrl+Z 되돌리기 · 값은 쉼표 없이 복사'
       :'열 머리글을 누르면 열 전체 · 끌면 여러 열 · Shift+클릭 범위 확장 · 값은 쉼표 없이 복사'}</span></div>
-    <div class="scroll"><table class="ctab${ed?' xedit':''}" id="xgrid" data-bom="${b.id}"><thead>
+    <div class="scroll"><table class="ctab${ed?' xedit':''}" id="xgrid" data-bom="${b.id}"><colgroup>${XG_COLS.map(c=>`<col class="k-${c.k}">`).join('')}${ed?'<col class="k-del">':''}</colgroup><thead>
       <tr class="cgrp"><th colspan="6">구성 · ${esc(b.revCur||'현재 단가표')}</th><th class="cg-lot">산출</th><th${ed?' colspan="2"':''}></th></tr>
       <tr>${xth(0,'c')}${xth(1)}${xth(2)}${xth(3)}${xth(4,'r')}${xth(5,'r')}${xth(6,'r')}${xth(7)}${ed?'<th class="noprint"></th>':''}</tr></thead>
       <tbody>${rows||`<tr><td colspan="9" class="empty"><strong>등록된 품목이 없습니다</strong>품목 추가 단추를 누르거나, 엑셀에서 품목 범위를 복사해 붙여 넣으세요.</td></tr>`}</tbody>
@@ -3424,11 +3428,13 @@ VIEWS.vendor = function(){
 
   return head('발주서에 그대로 인쇄되는 항목입니다. 신규 업체를 추가하면 발주·입고·단가표 화면에 바로 반영됩니다.',
       ed?'<button class="btn solid" data-act="vadd">업체 추가</button>':'')
-  + `<div class="card"><header><h3>발주처</h3><span class="note">고정</span></header>
+  + `<div class="card"><header><h3>발주처</h3><span class="note">발주서 위쪽에 그대로 인쇄됩니다</span>
+      ${ed?'<div class="right"><button class="btn sm noprint" data-act="buyedit">수정</button></div>':''}</header>
+      <div id="bform"></div>
       <div class="scroll"><table><thead><tr><th>회사명</th><th>사업자번호</th><th>대표자</th><th>발주 담당자</th><th>주소</th></tr></thead>
-        <tbody><tr><td>${BUYER.name}</td><td class="num">${BUYER.biz}</td><td>${BUYER.ceo} · ${BUYER.ceoAlt}</td>
-          <td>${BUYER.mgrs.map(m=>`${m.name} <span class="num" style="color:var(--steel)">${m.tel}</span>`).join('<br>')}</td>
-          <td>${BUYER.addr}</td></tr></tbody></table></div></div>
+        <tbody><tr><td>${esc(BUYER.name)}</td><td class="num">${esc(BUYER.biz)}</td><td>${esc(BUYER.ceo)}</td>
+          <td>${BUYER.mgrs.map(m=>`${esc(m.name)} <span class="num" style="color:var(--steel)">${esc(m.tel)}</span>`).join('<br>')}</td>
+          <td>${esc(BUYER.addr)}</td></tr></tbody></table></div></div>
     <div class="card"><header><h3>스크랩 단가 개정 이력</h3>
       <span class="note">계약서 [별첨] 요약 시트 · 재정산 산출의 근거</span></header>
       <div class="scroll"><table><thead><tr><th>업체</th><th>적용 범위</th><th class="r">변경 전</th><th class="r">변경 후</th>
@@ -3445,6 +3451,30 @@ VIEWS.vendor = function(){
       <span class="note">${VENDORS.length}개사 · 발주 ${ymL(s.oMonth)} / 입고 ${ymL(s.rMonth)} 기준</span></header>
       <div id="vform"></div><div class="vgrid">${cards}</div></div>`;
 };
+/* 발주처 수정 — 원장(purchase.state)의 BUYER 로 저장된다. d = 입력 중인 값 */
+function buyerForm(d){
+  const f=(k,l,w)=>`<div class="field"${w?' style="flex:1;min-width:260px"':''}><label>${l}</label><input id="by-${k}" value="${esc(d[k])}"${w?' style="width:100%"':''}></div>`;
+  $('bform').innerHTML=`<div class="form noprint">${f('name','회사명')}${f('biz','사업자번호')}${f('ceo','대표자')}${f('addr','주소',1)}</div>
+    <div class="form noprint">${d.mgrs.map((m,i)=>`<div class="field"><label>발주 담당자 ${i+1}</label><input class="by-mn" value="${esc(m.name)}" placeholder="이름 · 직함"></div>
+      <div class="field"><label>연락처</label><input class="by-mt num" value="${esc(m.tel)}" placeholder="010-0000-0000"></div>
+      ${d.mgrs.length>1?`<button class="btn" data-bydel="${i}">담당자 ${i+1} 빼기</button>`:''}`).join('')}
+      <button class="btn" data-act="byadd">담당자 추가</button>
+      <button class="btn solid" data-act="bysave" style="margin-left:auto">저장</button><button class="btn" data-act="bycancel">취소</button></div>`;
+  bind();
+  $('bform').querySelectorAll('[data-bydel]').forEach(x=>x.onclick=()=>{const n=buyerRead(); n.mgrs.splice(+x.dataset.bydel,1); buyerForm(n);});
+}
+function buyerRead(){
+  const g=k=>$('by-'+k).value.trim(), tel=[...document.querySelectorAll('.by-mt')];
+  return {name:g('name'),biz:g('biz'),ceo:g('ceo'),addr:g('addr'),
+    mgrs:[...document.querySelectorAll('.by-mn')].map((x,i)=>({name:x.value.trim(),tel:tel[i].value.trim()}))};
+}
+function saveBuyer(){
+  const d=buyerRead(); d.mgrs=d.mgrs.filter(m=>m.name||m.tel);
+  if(!d.name||!d.ceo){alert('회사명과 대표자를 입력하세요.');return;}
+  if(!d.mgrs.length||d.mgrs.some(m=>!m.name)){alert('발주 담당자 이름을 입력하세요.');return;}
+  if(new Set(d.mgrs.map(m=>m.name)).size!==d.mgrs.length){alert('같은 이름의 발주 담당자가 있습니다.');return;}
+  delete BUYER.ceoAlt; Object.assign(BUYER,d); paint();
+}
 function vendorForm(idx){
   const v = idx===null ? {code:'',name:'',biz:'',ceo:'',mgr:'',tel:'',addr:'',scrap:400,note:''} : VENDORS[idx];
   const f=(k,l,ph='')=>`<div class="field"><label>${l}</label><input id="v-${k}" value="${esc(v[k])}" placeholder="${ph}"></div>`;
@@ -3651,6 +3681,10 @@ function bind(){
     if(a==='newbom') newBom();
     if(a==='bsave') saveBom();
     if(a==='vadd') vendorForm(null);
+    if(a==='buyedit') buyerForm(BUYER);
+    if(a==='byadd'){const d=buyerRead(); d.mgrs.push({name:'',tel:''}); buyerForm(d);}
+    if(a==='bysave') saveBuyer();
+    if(a==='bycancel') $('bform').innerHTML='';
     if(a==='vcancel'){const f=$('vform'); if(f) f.innerHTML='';}
     if(a==='vsave') saveVendor(x.dataset.idx===''?null:+x.dataset.idx);
     if(a==='creqall') reqAll();
@@ -3942,11 +3976,11 @@ function docPrint(k){
       <h1>${m.slice(0,4)}년 ${+m.slice(5)}월 절단품 발주서</h1>
       <div style="text-align:right;font-size:10.5px;color:#55606b;margin:-6px 0 6px" class="num">${docNo(k)}</div>
       <table><tbody>
-        <tr><th rowspan="4" style="width:36px">발<br>주<br>처</th><th style="width:82px">회사명</th><td style="width:210px">${BUYER.name}</td>
+        <tr><th rowspan="4" style="width:36px">발<br>주<br>처</th><th style="width:82px">회사명</th><td style="width:210px">${esc(BUYER.name)}</td>
             <th style="width:70px">담당자</th><td>${esc(mgr.name)}</td></tr>
-        <tr><th>사업자번호</th><td class="num">${BUYER.biz}</td><th>연락처</th><td class="num">${esc(mgr.tel||'')}</td></tr>
-        <tr><th>대표자</th><td>${BUYER.ceo}</td><th>발주일자</th><td class="num">${od}</td></tr>
-        <tr><th>주소</th><td colspan="3">${BUYER.addr}</td></tr></tbody></table>
+        <tr><th>사업자번호</th><td class="num">${esc(BUYER.biz)}</td><th>연락처</th><td class="num">${esc(mgr.tel||'')}</td></tr>
+        <tr><th>대표자</th><td>${esc(BUYER.ceo)}</td><th>발주일자</th><td class="num">${od}</td></tr>
+        <tr><th>주소</th><td colspan="3">${esc(BUYER.addr)}</td></tr></tbody></table>
       <table><tbody>
         <tr><th rowspan="4" style="width:36px">수<br>신<br>처</th><th style="width:82px">회사명</th><td style="width:210px">${esc(v.name)}</td>
             <th style="width:70px">담당자</th><td>${esc(v.mgr||'')}</td></tr>
@@ -5227,7 +5261,7 @@ var ERP_STATE = {
     const node=document.getElementById('offline-config');
     if(node){try{config=Object.assign(config,JSON.parse(node.textContent));}catch(e){}}
   }
-  function capture(){return {schemaVersion:SCHEMA,dataVersion:DATA_VERSION,BOMS,RECEIPTS,ORDERS,SETTLE,REVAL_OK:[...REVAL_OK],seq,oSeq,bomSeq,VENDORS,OWNERS,PARTNAME,PARTSPEC,VFILES,ERP_STATE,PO_FILES};}
+  function capture(){return {schemaVersion:SCHEMA,dataVersion:DATA_VERSION,BOMS,RECEIPTS,ORDERS,SETTLE,REVAL_OK:[...REVAL_OK],seq,oSeq,bomSeq,VENDORS,OWNERS,BUYER,PARTNAME,PARTSPEC,VFILES,ERP_STATE,PO_FILES};}
   /* v2 (2026-11-27) — 담당자 11개 단가표만 남기고, 11월 입고 실적과 12월 발주서 PDF 4장을 더한다.
      사용자가 추가한 단가표(B32~)와 담당 모델의 입고·발주 기록은 그대로 둔다. */
   function migrateV2(){
@@ -5272,6 +5306,7 @@ var ERP_STATE = {
   function restore(s){
     if(!valid(s))throw new Error('이 시스템에서 저장한 원장 JSON 파일을 선택하세요.');
     BOMS=s.BOMS;RECEIPTS=s.RECEIPTS;ORDERS=s.ORDERS;VENDORS=s.VENDORS;SETTLE=s.SETTLE||{};REVAL_OK=new Set(s.REVAL_OK||[]);
+    if(s.BUYER&&Array.isArray(s.BUYER.mgrs)&&s.BUYER.mgrs.length){delete BUYER.ceoAlt;Object.assign(BUYER,s.BUYER);}
     OWNERS=s.OWNERS||OWNERS;PARTNAME=s.PARTNAME||PARTNAME;PARTSPEC=s.PARTSPEC||PARTSPEC;VFILES=s.VFILES||{};
     if(s.ERP_STATE)ERP_STATE=Object.assign(ERP_STATE,s.ERP_STATE);
     seq=RECEIPTS.reduce((n,r)=>Math.max(n,(Number(r.id)||0)+1),Number(s.seq)||1);
