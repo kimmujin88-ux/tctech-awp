@@ -33,6 +33,41 @@
     return n;
   }
 
+  const addWorkdays = (d, n, holidays) => { while (n > 0) { const e = addDays(d, 1); n -= workdays(d, e, holidays); d = e; } return d; };
+
+  /* ---------- 포장 (2026-12-16 사용자 기준) ----------
+     엑셀 포장 칸에 날짜가 있으면 그 날짜. 없으면 도장 완료 + 근무일 2일(D+2)로 추정하고 est 표시를 남긴다.
+     · 「패킹완료」 글자만 있으면 포장 끝 — 날짜는 D+2 (기준일을 넘지 않게)
+     · 「패킹대기」 「상도검사」 같은 글자가 있으면 아직 포장 전
+     · 포장 칸이 있는 시트에서 비어 있으면 추정하지 않는다 (사람이 적는 칸) — 이미 출하된 호기만 예외
+     · 추정 날짜는 출하일을 넘지 않는다. 원본은 바꾸지 않고 복사본을 돌려준다 */
+  const PACK_LAG = 2;
+  function fillPack(parsed, base) {
+    if (parsed.packFilled) return parsed;
+    base = base || parsed.baseDate; const H = parsed.holidays || [], plus = d => addWorkdays(d, PACK_LAG, H), min = (a, b) => a < b ? a : b;
+    const sheets = parsed.sheets.map(s => {
+      const col = !!(s.recog && s.recog['포장']);
+      return Object.assign({}, s, { packCol: col, units: s.units.map(u => {
+        if (u.back) return u;
+        const pk = u.st.pk || {}, dj = u.st.dj || {}, sh = u.st.sh || {}, D = dj.a && dj.a.d, S = sh.a && sh.a.d, txt = [pk.a, sh.a].find(x => x && x.t);
+        let p = pk.p || null, a = pk.a && pk.a.d ? pk.a : null;
+        if (!p && dj.p && dj.p.d) p = { d: plus(dj.p.d), est: 1 };
+        if (!a) {
+          const e = D ? plus(D) : null;
+          if (S) a = { d: e ? min(e, S) : S, est: 1 };
+          else if (txt && txt.c === 'packed') a = e ? { d: min(e, base), est: 1 } : { t: txt.t, c: 'packed' };
+          else if (txt) a = D || pk.a ? { t: txt.t, c: txt.c } : null;
+          else if (!col && e && e <= base && !u.hold) a = { d: e, est: 1 };
+        }
+        return p || a ? Object.assign({}, u, { st: Object.assign({}, u.st, { pk: { p, a } }) }) : u;
+      }) });
+    });
+    return Object.assign({}, parsed, { sheets, packFilled: true });
+  }
+  const shippedOf = u => !!(u.st.sh && u.st.sh.a && u.st.sh.a.d);
+  /* 포장 끝 (출하 여부와 무관) — fillPack 을 거친 호기에 쓴다 */
+  const packedOf = u => { const a = u.st.pk && u.st.pk.a, b = u.st.sh && u.st.sh.a; return !!((a && (a.d || a.c === 'packed')) || (b && b.c === 'packed')); };
+
   /* ---------- 호기 · 단계 상태 (3.2 신호) ---------- */
   const normal = u => !u.back && !u.scrap;
   /* 실적 칸의 글자 = 지금 있는 곳 (예: 도장(실적) 칸의 「라인-로봇대기」 = 아직 용접 라인).
@@ -42,7 +77,7 @@
     [/이송대기/, 'dj', 'wait'],
     [/수정|불량|이슈/, null, 'fix'],          // 적힌 칸의 단계에서 문제
     [/방청/, 'dj', 'na'],                      // 무도장 (방청품)
-    [/패킹대기/, 'sh', 'wip'],
+    [/패킹대기/, 'pk', 'wait'],
     [/하도|상도|쇼트|도장/, 'dj', 'wip'],
     [/일부 입고/, 'in', 'wip']
   ];
@@ -64,6 +99,10 @@
       if (s.a.c === 'hold') return { s: 'hold', t: s.a.t };
       if (s.a.c === 'scrap') return { s: 'scrap', t: s.a.t };
       if (s.a.c === 'na') return { s: 'na', t: s.a.t };
+    }
+    if (k === 'pk' && s && s.a && s.a.t && u.st.dj && u.st.dj.a && u.st.dj.a.d) {   // 도장은 끝났는데 포장 칸에 글자 = 포장 전 (패킹대기 · 상도검사 …)
+      const n = s.p && s.p.d && s.p.d < base ? days(s.p.d, base) : 0;
+      return n ? { s: 'wait', t: s.a.t, n, p: s.p.d } : { s: 'wait', t: s.a.t };
     }
     const L = locOf(u);
     if (L && L.k === k) {                     // 진행 중이어도 계획일이 지났으면 지연 일수를 함께
@@ -173,19 +212,20 @@
     if (m && +m[2] >= 1 && +m[2] <= 12) { const dd = '20' + m[1] + '-' + m[2] + '-' + m[3]; if (!isNaN(t(dd))) return dd; }
     return baseDate || null;
   }
-  const CLOSE_KEYS = ['ga', 'yj', 'erp', 'dj', 'st', 'sh', 'back'];
+  const CLOSE_KEYS = ['ga', 'yj', 'erp', 'dj', 'st', 'pk', 'pkE', 'sh', 'back'];   // pkE = 포장 실적 중 D+2 추정 대수
   /* 그 달 모델별 집계 — 백쉽 · 폐기 제외 (백쉽 재출하는 따로).
      업체 정산 대조용: 작업 뒤 폐기된 호기(erpX · djX · shX)는 정산 대상이라 따로 세고, pack = 월말 현재 포장 완료 · 미출하 */
-  function closeStats(parsed, m) {
-    const out = {};
+  function closeStats(parsed, m, base) {
+    const out = {}; parsed = fillPack(parsed, base);
     parsed.sheets.forEach(s => {
       const o = { pn: String(s.pn || ''), erpX: 0, djX: 0, shX: 0, pack: 0 }; CLOSE_KEYS.forEach(k => o[k] = 0);
       const erpIn = u => !!(u.erpYj && u.erpYj.m === m && /등록/.test(u.erpYj.kind || '등록'));
       s.units.forEach(u => {
         if (u.back) { if (actIn(u, 'sh', m)) o.back++; return; }
         if (u.scrap) { if (erpIn(u)) o.erpX++; if (actIn(u, 'dj', m)) o.djX++; if (actIn(u, 'sh', m)) o.shX++; return; }
-        if (u.st.sh && u.st.sh.a && u.st.sh.a.c === 'packed') o.pack++;
-        ['ga', 'yj', 'dj', 'sh'].forEach(k => { if (actIn(u, k, m)) o[k]++; });
+        if (packedOf(u) && !shippedOf(u)) o.pack++;
+        if (actIn(u, 'pk', m) && u.st.pk.a.est) o.pkE++;
+        ['ga', 'yj', 'dj', 'pk', 'sh'].forEach(k => { if (actIn(u, k, m)) o[k]++; });
         if (erpIn(u)) o.erp++;
         if (u.settle && u.settle.kind === '정산' && u.settle.m === m) o.st++;
       });
@@ -232,7 +272,7 @@
     return got;
   }
 
-  Object.assign(PJ, { orderGot, OP_START, STAGE_NAME, ORDER, ym, days, addDays, md, ymLabel, addMonths, weeksOfMonth, workdays,
+  Object.assign(PJ, { addWorkdays, fillPack, packedOf, shippedOf, PACK_LAG, orderGot, OP_START, STAGE_NAME, ORDER, ym, days, addDays, md, ymLabel, addMonths, weeksOfMonth, workdays,
     normal, stage, locOf, isLate, actIn, planIn, current, unitLabel, compact, summarize, diff, reconcile, vendorCode, loadLatest, loadPurchase,
     closeDateOf, CLOSE_KEYS, closeStats, loadClosings, loadClosing });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

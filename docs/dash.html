@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>대시보드 — TC TECH 고소차 프레임 통합 관리</title>
-<link rel="stylesheet" href="css/app.css?v=1216">
+<link rel="stylesheet" href="css/app.css?v=1216b">
 <style>
   .warnline{background:#FCEFD2;color:#6B3D00;border-left:4px solid var(--signal);padding:8px 12px;margin:-4px 0 14px;font-size:12.5px}
 
@@ -120,7 +120,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="js/common.js"></script>
-<script src="js/pj-core.js?v=1216b"></script>
+<script src="js/pj-core.js?v=1216c"></script>
 <script>
 (async function () {
   'use strict';
@@ -137,7 +137,7 @@
   bindGo();
   if (!up) { page.innerHTML = '<div class="empty">아직 올린 공정현황이 없습니다.<br><span class="go" data-go="set/upload">설정 › 자료 올리기</span>에서 공정현황 엑셀을 올리세요.</div>'; return; }
 
-  const P = up.data, BASE = P.baseDate, M = PJ.ym(BASE), H = P.holidays || [];
+  const P = PJ.fillPack(up.data), BASE = P.baseDate, M = PJ.ym(BASE), H = P.holidays || [];
   const TODAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   const g = (u, k, w) => u.st[k] && u.st[k][w];
   const U = P.sheets.map(s => ({ s, U: s.units.filter(PJ.normal) }));
@@ -151,7 +151,7 @@
   /* 출하 (대수 기준) */
   const shipD = u => { const p = g(u, 'sh', 'p'); return p && p.d ? p.d : (u.ship && u.ship.d) || null; };
   const shipped = u => { const a = g(u, 'sh', 'a'); return !!(a && a.d); };
-  const packed = u => { const a = g(u, 'sh', 'a'); return !!(a && a.c === 'packed'); };
+  const packed = PJ.packedOf;
   const behind = u => !shipped(u) && !u.hold && !!shipD(u) && shipD(u) < BASE;
   const ahead = u => shipped(u) && !!shipD(u) && shipD(u) > BASE;
   const over = u => behind(u) ? PJ.days(shipD(u), BASE) : 0;

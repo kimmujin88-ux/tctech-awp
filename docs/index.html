@@ -131,7 +131,7 @@
                                            { id: 'buycls', name: '마감 정산', page: 'purchase.html', frame: 'buy', grp: '마감 정산' },
                                            { id: 'buymst', name: '기준 정보', page: 'purchase.html', frame: 'buy', grp: '기준 정보' }] },
     { id: 'prod',  code: '02', name: '생산관리', subs: [{ id: 'weld', name: '가접 · 용접', page: 'process.html?v=weld' }, { id: 'paint', name: '도장', page: 'process.html?v=paint' },
-                                           { id: 'pack', name: '포장', tag: '보류', note: '공정현황 엑셀에 포장 칸이 생기면 열립니다.' }] },
+                                           { id: 'pack', name: '포장', page: 'process.html?v=pack' }] },
     { id: 'ship',  code: '03', name: '출하관리', subs: [{ id: 'ship', name: '출하 현황', page: 'process.html?v=ship' }] },
     { id: 'close', code: '04', name: '업체 마감', subs: [{ id: 'close', name: '업체별 월 마감', page: 'close.html' }] },
     { id: 'set',   code: '05', name: '설정',     subs: [{ id: 'upload', name: '자료 올리기', page: 'upload.html' }, { id: 'account', name: '계정 · 비밀번호', stage: 6 }] }
@@ -249,7 +249,7 @@
     if (e.data.tca === 'buygrp') { const s = Object.values(SUB).find(x => x.frame === 'buy' && x.grp === e.data.grp); if (s && s.id !== current && !frames.buy.hidden) markSheet(s); return; }
     if (e.data.tca === 'go') { const id = String(e.data.to || '').split('/')[1]; if (SUB[id]) openSheet(id, e.data); return; }
     if (e.data.tca !== 'pj-uploaded') return;
-    ['dash', 'weld', 'paint', 'ship'].forEach(k => { if (frames[k]) frames[k].contentWindow.location.reload(); });
+    ['dash', 'weld', 'paint', 'pack', 'ship'].forEach(k => { if (frames[k]) frames[k].contentWindow.location.reload(); });
     lastUpload();
   });
 

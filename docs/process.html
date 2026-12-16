@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>공정 — TC TECH 고소차 프레임 통합 관리</title>
-<link rel="stylesheet" href="css/app.css?v=1216">
+<link rel="stylesheet" href="css/app.css?v=1216b">
 </head>
 <body>
 <div class="page" id="page"><div class="empty">불러오는 중…</div></div>
@@ -13,13 +13,13 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="js/common.js"></script>
-<script src="js/pj-core.js?v=1216b"></script>
+<script src="js/pj-core.js?v=1216c"></script>
 <script>
 (async function () {
   'use strict';
   const $ = id => document.getElementById(id), sb = TCA.sb;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const VQ = new URLSearchParams(location.search).get('v'), VIEW = VQ === 'paint' || VQ === 'ship' ? VQ : 'weld';
+  const VQ = new URLSearchParams(location.search).get('v'), VIEW = ['paint', 'pack', 'ship'].includes(VQ) ? VQ : 'weld';
   const page = $('page');
 
   const me = await TCA.currentAdmin();
@@ -31,7 +31,7 @@
     if (VIEW === 'weld') purchase = await PJ.loadPurchase(sb).catch(() => null);
   } catch (e) { page.innerHTML = '<div class="empty err">불러오기 실패: ' + esc(e.message) + '</div>'; return; }
   if (!up) { page.innerHTML = '<div class="empty">아직 올린 공정현황이 없습니다.<br>아래 <b>자료 올리기</b> 탭에서 공정현황 엑셀을 올리세요.</div>'; return; }
-  P = up.data;
+  P = PJ.fillPack(up.data);      // 포장 칸이 비면 도장 완료 + 근무일 2일로 추정
   const LIVE = P, LIVE_M = PJ.ym(LIVE.baseDate);
   let BASE = P.baseDate, H = P.holidays || [], SRC = null;      // SRC = 지금 보고 있는 월 마감 판 (없으면 최신 공정현황)
   const ui = { m: LIVE_M, sheet: '', chip: 'month', metric: null };
@@ -43,7 +43,7 @@
   async function useMonth(m) {
     const c = m < LIVE_M ? closeOf(m) : null;
     if (c) {
-      if (!closeCache[m]) closeCache[m] = await PJ.loadClosing(sb, m);
+      if (!closeCache[m]) { const x = await PJ.loadClosing(sb, m); x.data = PJ.fillPack(x.data, x.close_date); closeCache[m] = x; }
       const r = closeCache[m]; P = r.data; BASE = r.close_date || P.baseDate; SRC = r;
     } else { P = LIVE; BASE = LIVE.baseDate; SRC = null; }
     H = P.holidays || []; SOON = PJ.addDays(BASE, 14); ui.wk = monOf(BASE);
@@ -53,7 +53,7 @@
   /* ---------- 도우미 ---------- */
   const units = withAbnormal => P.sheets.flatMap((s, si) => (!ui.sheet || ui.sheet === s.name) ? s.units.map((u, ui2) => ({ s, si, u, id: si + ':' + ui2 })).filter(x => withAbnormal || PJ.normal(x.u)) : []);
   const sheets = () => P.sheets.filter(s => !ui.sheet || ui.sheet === s.name);
-  const d = x => x && x.d ? PJ.md(x.d) : (x && x.t ? '<span class="sg ' + (x.c === 'hold' ? 'hold' : x.c === 'scrap' ? 'bad' : x.c === 'na' ? 'na' : 'wip') + '">' + esc(x.t) + '</span>' : '');
+  const d = x => x && x.d ? PJ.md(x.d) + (x.est ? ' <span class="est" title="엑셀에 날짜가 없어 도장 + 근무일 2일로 추정">추정</span>' : '') : (x && x.t ? '<span class="sg ' + (x.c === 'hold' ? 'hold' : x.c === 'scrap' ? 'bad' : x.c === 'na' ? 'na' : 'wip') + '">' + esc(x.t) + '</span>' : '');
   const g = (u, k, w) => u.st[k] && u.st[k][w];
   function sig(st) {
     const tail = st.n && st.s !== 'late' ? ' <span class="sg late">지연 ' + st.n + '일</span>' : '';
@@ -90,14 +90,19 @@
   /* 출하 — 출하일 = 출하(계획) (없으면 왼쪽 출하일 칸) */
   const shipD = u => { const p = g(u, 'sh', 'p'); return p && p.d ? p.d : (u.ship && u.ship.d) || null; };
   const shipped = u => { const a = g(u, 'sh', 'a'); return !!(a && a.d); };
-  const packed = u => { const a = g(u, 'sh', 'a'); return !!(a && a.c === 'packed'); };
+  const packed = PJ.packedOf;
+  /* 포장 — 대기 = 도장은 끝났는데 아직 포장 전 */
+  const djDone = u => { const a = g(u, 'dj', 'a'); return !!(a && a.d); };
+  const packWaiting = u => djDone(u) && !packed(u) && !shipped(u) && !u.hold;
+  const packStock = u => packed(u) && !shipped(u);
+  const stockDays = u => { const a = g(u, 'pk', 'a'); return a && a.d ? PJ.days(a.d, BASE) : 0; };
   const shipLate = u => !shipped(u) && !u.hold && !!shipD(u) && shipD(u) < BASE;
   /* 호기 순서대로 나가지 않으므로 (고객사 양해 · 타각번호 기준 2~3개월 안에 맞춤) 지연은 대수로 보고,
      호기 단위 경고는 출하일에서 오래 지난 것만 — 60일 주의 · 90일 장기 */
   const LONG1 = 60, LONG2 = 90;
   const overDays = u => shipLate(u) ? PJ.days(shipD(u), BASE) : 0;
   const ahead = u => shipped(u) && !!shipD(u) && shipD(u) > BASE;        // 계획일보다 먼저 나간 호기
-  const readyStock = u => !shipped(u) && !u.hold && (packed(u) || ['done', 'na'].includes(PJ.stage(u, 'dj', BASE).s) || (PJ.locOf(u) || {}).k === 'sh');
+  const readyStock = u => !shipped(u) && !u.hold && (packed(u) || ['done', 'na'].includes(PJ.stage(u, 'dj', BASE).s) || (PJ.locOf(u) || {}).k === 'pk');
   let SOON = PJ.addDays(BASE, 14);
   const soon = u => !shipped(u) && !u.hold && !!shipD(u) && shipD(u) <= SOON;     // 지난 것 포함
   const dday = u => { if (shipped(u)) return ''; const sd = shipD(u); if (!sd) return '';
@@ -110,7 +115,7 @@
     if (u.hold) return { s: 'hold', rk: 6, h: '<span class="sg hold">홀딩</span>' };
     if (packed(u)) return { s: 'ok', rk: 5, h: '<span class="sg ok">패킹완료</span>' };
     const L = PJ.locOf(u), sd = shipD(u);
-    if (L && L.k === 'sh') return { s: 'pack', rk: 3, h: '<span class="sg wip">' + esc(L.t) + '</span>' };
+    if (L && L.k === 'pk') return { s: 'pack', rk: 3, h: '<span class="sg wip">' + esc(L.t) + '</span>' };
     const dj = PJ.stage(u, 'dj', BASE);
     if (dj.s === 'done' || dj.s === 'na') return { s: 'pack', rk: 3, h: '<span class="sg wip">도장 완료 · 포장 전</span>' };
     const djp = g(u, 'dj', 'p'), pd = djp && djp.d;
@@ -123,7 +128,7 @@
   /* ---------- 틀 ---------- */
   const staleDays = PJ.workdays(BASE, new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), H);
   page.innerHTML =
-    '<div class="bar"><h1>' + ({ weld: '가접 · 용접', paint: '도장', ship: '출하' })[VIEW] + '</h1>' +
+    '<div class="bar"><h1>' + ({ weld: '가접 · 용접', paint: '도장', pack: '포장', ship: '출하' })[VIEW] + '</h1>' +
     '<select id="selM" aria-label="기준월">' + monthOpts().map(m => '<option value="' + m + '">' + PJ.ymLabel(m) + (m < LIVE_M && closeOf(m) ? ' (마감)' : '') + '</option>').join('') + '</select>' +
     '<select id="selS" aria-label="모델"><option value="">전체 모델</option>' + P.sheets.map(s => '<option>' + esc(s.name) + '</option>').join('') + '</select>' +
     '<span class="meta">공정현황 <b>' + PJ.md(BASE) + '</b> 판 · ' + esc(up.file_name) + ' · 올림 ' + new Date(up.uploaded_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) +
@@ -150,6 +155,9 @@
         gp: c(u => PJ.planIn(u, 'ga', m)), ga: c(u => PJ.actIn(u, 'ga', m)), yp: c(u => PJ.planIn(u, 'yj', m)), ya: c(u => PJ.actIn(u, 'yj', m)),
         lg: c(u => PJ.isLate(PJ.stage(u, 'ga', BASE))), ly: c(u => PJ.isLate(PJ.stage(u, 'yj', BASE))),
         wip: c(u => ['ga', 'yj'].some(k => ['wip', 'fix'].includes(PJ.stage(u, k, BASE).s))), erp: c(u => yjErpMissing(u, m)) };
+      if (VIEW === 'pack') return { n: s.name,
+        pp: c(u => PJ.planIn(u, 'pk', m)), pa: c(u => PJ.actIn(u, 'pk', m)), pe: c(u => PJ.actIn(u, 'pk', m) && g(u, 'pk', 'a').est),
+        lp: c(u => PJ.isLate(PJ.stage(u, 'pk', BASE))), pw: c(packWaiting), ps: c(packStock), p30: c(u => packStock(u) && stockDays(u) >= 30), hold: c(u => u.hold && !shipped(u)) };
       return { n: s.name,
         dp: c(u => PJ.planIn(u, 'dj', m)), da: c(u => PJ.actIn(u, 'dj', m)), ld: c(u => PJ.isLate(PJ.stage(u, 'dj', BASE))),
         wait: c(paintWaiting), wip: c(u => ['wip', 'fix'].includes(PJ.stage(u, 'dj', BASE).s)),
@@ -169,13 +177,17 @@
       head = '<tr><th rowspan="2">모델</th><th colspan="3">가접 (' + PJ.ymLabel(m) + ')</th><th colspan="3">용접 (' + PJ.ymLabel(m) + ')</th><th colspan="2">지연 (기준일)</th><th rowspan="2">진행 중</th><th rowspan="2">ERP 미등록</th></tr>' +
         '<tr><th>계획</th><th>실적</th><th>달성</th><th>계획</th><th>실적</th><th>달성</th><th>가접</th><th>용접</th></tr>';
       body = r => n(r.gp) + n(r.ga) + '<td class="n">' + pct(r.ga, r.gp) + '</td>' + n(r.yp) + n(r.ya) + '<td class="n">' + pct(r.ya, r.yp) + '</td>' + L(r.lg) + L(r.ly) + n(r.wip) + '<td class="n' + (r.erp ? ' k-warn' : '') + '">' + r.erp + '</td>';
+    } else if (VIEW === 'pack') {
+      head = '<tr><th rowspan="2">모델</th><th colspan="4">포장 (' + PJ.ymLabel(m) + ')</th><th rowspan="2">지연 (기준일)</th><th rowspan="2">포장 대기<br>(도장 완료)</th><th colspan="2">포장 완료 · 미출하</th><th rowspan="2">홀딩</th></tr>' +
+        '<tr><th>계획</th><th>실적</th><th>달성</th><th>실적 중 추정</th><th>대수</th><th>30일 이상</th></tr>';
+      body = r => n(r.pp) + n(r.pa) + '<td class="n">' + pct(r.pa, r.pp) + '</td>' + n(r.pe) + L(r.lp) + n(r.pw) + n(r.ps) + '<td class="n' + (r.p30 ? ' k-warn' : '') + '">' + r.p30 + '</td>' + n(r.hold);
     } else {
       head = '<tr><th rowspan="2">모델</th><th colspan="3">도장 (' + PJ.ymLabel(m) + ')</th><th rowspan="2">지연 (기준일)</th><th rowspan="2">도장 대기</th><th rowspan="2">진행 중</th><th colspan="2">정산 대조</th></tr>' +
         '<tr><th>계획</th><th>실적</th><th>달성</th><th>' + (+m.slice(5)) + '월정산</th><th>실적−정산</th></tr>';
       body = r => n(r.dp) + n(r.da) + '<td class="n">' + pct(r.da, r.dp) + '</td>' + L(r.ld) + n(r.wait) + n(r.wip) + n(r.st) + '<td class="n' + (r.da - r.st ? ' k-warn' : '') + '">' + ((r.da - r.st) > 0 ? '+' : '') + (r.da - r.st) + '</td>';
     }
     $('secSum').innerHTML = '<h2>모델별 요약 <small>백쉽 · 폐기 제외 · 지연은 홀딩 제외 · 실적은 엑셀에 적힌 날짜 기준</small></h2>' +
-      (VIEW === 'ship' ? '<div class="note" style="margin:-4px 0 6px">호기 순서대로 나가지 않으므로 대수로 봅니다 — 과부족 = 먼저 나간 호기 − 계획일 지난 미출하 (− 면 그만큼 계획보다 덜 나감). 호기 단위로는 출하일에서 ' + LONG1 + '일 넘게 남은 것만 경고합니다.</div>' : '') + '<div class="scroll"><table class="t"><thead>' + head + '</thead><tbody>' +
+      (VIEW === 'ship' ? '<div class="note" style="margin:-4px 0 6px">호기 순서대로 나가지 않으므로 대수로 봅니다 — 과부족 = 먼저 나간 호기 − 계획일 지난 미출하 (− 면 그만큼 계획보다 덜 나감). 호기 단위로는 출하일에서 ' + LONG1 + '일 넘게 남은 것만 경고합니다.</div>' : VIEW === 'pack' ? '<div class="note" style="margin:-4px 0 6px">엑셀 포장(실적) 칸에 날짜가 있으면 그 날짜를 씁니다. 날짜가 없으면 <b>도장 완료 + 근무일 2일(D+2)</b>로 추정하고 「추정」으로 표시합니다 (토 · 일 · 휴일 제외). 정확한 포장 실적은 2027년부터 입력 예정이라, 2026년 숫자는 참고용입니다.</div>' : '') + '<div class="scroll"><table class="t"><thead>' + head + '</thead><tbody>' +
       rows.map(r => '<tr><td><b>' + esc(r.n) + '</b></td>' + body(r) + '</tr>').join('') +
       (rows.length > 1 ? '<tr class="sum"><td>합계</td>' + body(tot) + '</tr>' : '') + '</tbody></table></div>';
   }
@@ -183,7 +195,7 @@
   /* ---------- 2. 주차별 ---------- */
   function drawWeeks() {
     if (VIEW === 'ship') return drawCal();
-    const k = VIEW === 'weld' ? 'yj' : 'dj', W = PJ.weeksOfMonth(ui.m), S = sheets();
+    const k = VIEW === 'weld' ? 'yj' : VIEW === 'pack' ? 'pk' : 'dj', W = PJ.weeksOfMonth(ui.m), S = sheets();
     const cnt = (s, w, kind) => s.units.filter(PJ.normal).filter(u => { const x = g(u, k, kind); return x && x.d && x.d >= w.from && x.d <= w.to; }).length;
     const cell = (a, p) => '<td class="n"><span class="' + (a < p && p ? 'k-warn' : '') + '">' + a + '</span> / ' + p + '</td>';
     $('secWeek').innerHTML = '<h2>주차별 ' + PJ.STAGE_NAME[k] + ' <small>실적 / 계획 (대) · 월요일 시작</small></h2><div class="scroll"><table class="t"><thead><tr><th>모델</th>' +
@@ -229,7 +241,7 @@
 
   /* ---------- 월별 실적 (월 마감 판 기준) ----------
      지난달 = 그 달 마감 판의 집계, 이번 달 = 최신 공정현황 (진행 중) */
-  const METRICS = { weld: [['yj', '용접 실적'], ['ga', '가접 실적'], ['erp', '용접 ERP 등록']], paint: [['dj', '도장 실적'], ['st', '도장 정산']], ship: [['sh', '출하 실적'], ['back', '백쉽품 재출하'], ['shb', '출하 + 백쉽 재출하']] }[VIEW];
+  const METRICS = { weld: [['yj', '용접 실적'], ['ga', '가접 실적'], ['erp', '용접 ERP 등록']], paint: [['dj', '도장 실적'], ['st', '도장 정산']], pack: [['pk', '포장 실적'], ['pkE', '그중 D+2 추정']], ship: [['sh', '출하 실적'], ['back', '백쉽품 재출하'], ['shb', '출하 + 백쉽 재출하']] }[VIEW];
   function drawMonths() {
     const k = ui.metric || METRICS[0][0], first = CLOSE.length ? CLOSE[0].month : LIVE_M;
     const M = []; for (let m = first < PJ.addMonths(LIVE_M, -11) ? PJ.addMonths(LIVE_M, -11) : first; m <= LIVE_M; m = PJ.addMonths(m, 1)) M.push(m);
@@ -247,6 +259,7 @@
       '<div class="scroll"><table class="t"><thead><tr><th>모델</th>' + M.map(m => '<th><a class="ho" data-mon="' + m + '">' + (+m.slice(5)) + '월' + (m === LIVE_M ? ' (진행)' : '') + '</a></th>').join('') + '<th>누계</th></tr></thead><tbody>' + rows +
       (S.length > 1 ? '<tr class="sum"><td>합계</td>' + tot.map((v, i) => cell(v, M[i])).join('') + '<td class="n">' + tot.reduce((a, v) => a + (v || 0), 0) + '</td></tr>' : '') + '</tbody></table></div>' +
       '<div class="note">' + (VIEW === 'ship' ? '출하 실적 = 출하(실적) 날짜의 달 · 포장 · 출하 협력사 월 마감과 맞춰 볼 대수. 백쉽품(임의 타각번호로 수정 후 재출하)은 「출하 실적」에 넣지 않고 따로 셉니다 — 합친 대수는 「출하 + 백쉽 재출하」. '
+        : VIEW === 'pack' ? '포장 칸이 없는 마감 판(2026년 1~11월)은 모두 D+2 추정입니다. '
         : VIEW === 'paint' ? '도장 정산 = 「N월정산」 호기 수 (도장 협력사 마감 기준). ' : '용접 ERP 등록 = ERP(용접) 칸 「N월등록 · N월선등록」 호기 수 (가접 · 용접 협력사 마감 기준). ') +
       '달 이름을 누르면 그 달 화면으로 바뀝니다.' + (missing.length ? ' <span class="k-warn">마감 판 없음: ' + missing.map(m => (+m.slice(5)) + '월').join(' · ') + ' — 자료 올리기 › 월 마감 판</span>' : '') + '</div>';
     $('selMet').onchange = e => { ui.metric = e.target.value; drawMonths(); };
@@ -256,6 +269,14 @@
   function drawRec() {
     if (VIEW === 'ship') return drawReady();
     const m = ui.m;
+    if (VIEW === 'pack') {      // 포장 협력사는 포장 대수가 아니라 출하 대수로 정산 — 둘의 차이를 본다
+      const st = PJ.closeStats(P, m, BASE), rows = sheets().map(s => { const o = st[s.name]; return { n: s.name, pk: o.pk, sh: o.sh, back: o.back, set: o.sh + o.back, ps: o.pack }; });
+      const T = { pk: 0, sh: 0, back: 0, set: 0, ps: 0 }; rows.forEach(r => Object.keys(T).forEach(k => T[k] += r[k]));
+      const tr = (r, b) => { const x = r.pk - r.set; return '<tr' + (b ? ' class="sum"' : '') + '><td>' + (b ? '합계' : '<b>' + esc(r.n) + '</b>') + '</td>' + [r.pk, r.sh, r.back].map(v => '<td class="n">' + v + '</td>').join('') + '<td class="n"><b>' + r.set + '</b></td><td class="n">' + (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x) + '</td><td class="n">' + r.ps + '</td></tr>'; };
+      $('secRec').innerHTML = '<h2>포장 대수 ↔ 정산 대수 <small>' + PJ.ymLabel(m) + ' · 포장 협력사는 지금 출하 대수(백쉽 재출하 포함)로 정산</small></h2><div class="scroll"><table class="t"><thead><tr><th>모델</th><th>포장 실적</th><th>출하 실적</th><th>백쉽 재출하</th><th>정산 대수</th><th>포장 − 정산</th><th>포장 완료 · 미출하</th></tr></thead><tbody>' +
+        rows.map(r => tr(r)).join('') + (rows.length > 1 ? tr(T, true) : '') + '</tbody></table></div><div class="note">포장 − 정산이 + 면 이 달에 포장했지만 아직 정산되지 않은 대수가 그만큼 늘었다는 뜻입니다 (출하되는 달에 정산).</div>';
+      return;
+    }
     if (VIEW === 'weld') {
       if (!purchase) { $('secRec').innerHTML = '<h2>단품입고 대사</h2><div class="note">구매 원장을 불러오지 못했습니다.</div>'; return; }
       const R = (PJ.reconcile({ sheets: sheets() }, purchase, m) || []);
@@ -294,6 +315,13 @@
       ['late', '지연', x => ['ga', 'yj'].some(k => PJ.isLate(PJ.stage(x.u, k, BASE)))],
       ['wip', '진행 중', x => ['ga', 'yj'].some(k => ['wip', 'fix'].includes(PJ.stage(x.u, k, BASE).s))],
       ['erp', 'ERP 미등록', x => yjErpMissing(x.u, ui.m)]]
+    : VIEW === 'pack' ? [
+      ['month', '이 달 계획 · 실적', x => PJ.planIn(x.u, 'pk', ui.m) || PJ.actIn(x.u, 'pk', ui.m)],
+      ['wait', '포장 대기', x => packWaiting(x.u)],
+      ['late', '지연', x => PJ.isLate(PJ.stage(x.u, 'pk', BASE))],
+      ['packed', '포장 완료 · 미출하', x => packStock(x.u)],
+      ['old', '그중 30일 이상', x => packStock(x.u) && stockDays(x.u) >= 30],
+      ['est', '이 달 추정 실적', x => PJ.actIn(x.u, 'pk', ui.m) && !!g(x.u, 'pk', 'a').est]]
     : [
       ['month', '이 달 계획 · 실적', x => PJ.planIn(x.u, 'dj', ui.m) || PJ.actIn(x.u, 'dj', ui.m)],
       ['late', '지연', x => PJ.isLate(PJ.stage(x.u, 'dj', BASE))],
@@ -309,6 +337,11 @@
        ['단품입고', x => d(g(x.u, 'in', 'a'))], ['가접 계획', x => d(g(x.u, 'ga', 'p'))], ['가접 실적', x => d(g(x.u, 'ga', 'a'))],
        ['용접 계획', x => d(g(x.u, 'yj', 'p'))], ['용접 실적', x => d(g(x.u, 'yj', 'a'))], ['ERP(용접)', x => esc(x.u.erpYj ? x.u.erpYj.t : '')],
        ['상태', x => { const r = statusOf(x.u, ['ga', 'yj']); return r.k ? PJ.STAGE_NAME[r.k] + ' ' + sig(r.st) : sig(r.st); }], ['비고', x => esc(x.u.note || '')]]
+    : VIEW === 'pack'
+    ? [['모델', x => esc(x.s.name)], ['호기', x => '<a class="ho" data-u="' + x.id + '">' + esc(PJ.unitLabel(x.u)) + '</a>'], ['출하일', x => d(x.u.ship)],
+       ['도장 실적', x => d(g(x.u, 'dj', 'a'))], ['포장 계획', x => d(g(x.u, 'pk', 'p'))], ['포장 실적', x => d(g(x.u, 'pk', 'a'))],
+       ['출하 실적', x => shipped(x.u) ? d(g(x.u, 'sh', 'a')) : ''], ['경과', x => packWaiting(x.u) ? '도장 후 ' + PJ.days(g(x.u, 'dj', 'a').d, BASE) + '일' : packStock(x.u) ? '포장 후 ' + stockDays(x.u) + '일' : ''],
+       ['상태', x => sig(PJ.stage(x.u, 'pk', BASE))], ['비고', x => esc(x.u.note || '')]]
     : [['모델', x => esc(x.s.name)], ['호기', x => '<a class="ho" data-u="' + x.id + '">' + esc(PJ.unitLabel(x.u)) + '</a>'], ['출하일', x => d(x.u.ship)],
        ['용접 실적', x => d(g(x.u, 'yj', 'a'))], ['도장 계획', x => d(g(x.u, 'dj', 'p'))], ['도장 실적', x => d(g(x.u, 'dj', 'a'))],
        ['정산', x => esc(x.u.settle ? x.u.settle.t : '')], ['대기일', x => paintWaiting(x.u) ? waitDays(x.u) + '일' : ''],
@@ -318,7 +351,7 @@
   function drawList() {
     const all = units(VIEW === 'ship'), f = (CHIPS.find(c => c[0] === ui.chip) || CHIPS[0])[2];
     /* 문제 있는 호기부터 — 지연 › 진행 중(문제 포함) › 예정 › 완료, 같은 순위는 엑셀 순서 */
-    const keys = VIEW === 'weld' ? ['ga', 'yj'] : ['dj'];
+    const keys = VIEW === 'weld' ? ['ga', 'yj'] : VIEW === 'pack' ? ['pk'] : ['dj'];
     const rank = VIEW === 'ship' ? (x => x.u.back ? 8 : overDays(x.u) >= LONG1 ? 0 : ready(x.u).rk) : x => { const sts = keys.map(k => PJ.stage(x.u, k, BASE));
       return sts.some(PJ.isLate) ? 0 : sts.some(s => s.s === 'fix') ? 1 : sts.some(s => ['wip', 'wait'].includes(s.s)) ? 2 : sts.every(s => ['done', 'na'].includes(s.s)) ? 4 : 3; };
     shown = all.filter(f).map(x => Object.assign(x, { rk: rank(x) })).sort((a, b) => a.rk - b.rk || (VIEW === 'ship' ? String(shipD(a.u) || '9').localeCompare(String(shipD(b.u) || '9')) : 0) || a.si - b.si || a.u.r - b.u.r);
@@ -344,7 +377,7 @@
   /* ---------- 호기 카드 (INT-700) ---------- */
   function openCard(id) {
     const [si, i] = id.split(':').map(Number), s = P.sheets[si], u = s.units[i];
-    const ks = PJ.ORDER.filter(k => k !== 'pk' || (s.recog && s.recog['포장']));
+    const ks = PJ.ORDER;
     const parts = (u.inParts || []).filter(p => p.v);
     $('dlg').innerHTML = '<button class="x" type="button" aria-label="닫기" id="dlgX">×</button>' +
       '<h3>' + esc(s.name) + ' ' + esc(PJ.unitLabel(u)) + (u.item ? ' · ' + esc(u.item) : '') + '</h3>' +

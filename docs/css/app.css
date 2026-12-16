@@ -94,3 +94,5 @@ a.ho:hover{text-decoration:underline}
 .kv dt{color:var(--steel)}
 .plus{color:var(--ok);font-weight:700}
 .minus{color:var(--bad);font-weight:700}
+
+.est{display:inline-block;margin-left:3px;padding:0 4px;font:600 10px var(--font-k);color:var(--warn);border:1px solid #E5C45A;background:#FFF8E1}

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>자료 올리기 — TC TECH 고소차 프레임 통합 관리</title>
-<link rel="stylesheet" href="css/app.css?v=1216">
+<link rel="stylesheet" href="css/app.css?v=1216b">
 </head>
 <body>
 <div class="page" id="page">
@@ -71,7 +71,7 @@
 <script src="js/common.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="js/pj-parse.js"></script>
-<script src="js/pj-core.js?v=1216b"></script>
+<script src="js/pj-core.js?v=1216c"></script>
 <script>
 (async function () {
   'use strict';
@@ -136,7 +136,7 @@
         if (s.error) return '<tr><td>' + esc(n) + '</td><td colspan="17" class="err">' + esc(s.error) + '</td></tr>';
         return '<tr><td><b>' + esc(n) + '</b></td><td class="n">' + s.n + '</td><td class="n">' + s.back + '</td><td class="n">' + s.scrap + '</td><td class="n">' + s.hold +
           '</td><td>' + esc(r['단품입고'] || '없음') + '</td><td class="c">' + ok(r['가접']) + '</td><td class="c">' + ok(r['용접']) + '</td><td class="c">' + ok(r['ERP(용접)']) +
-          '</td><td class="c">' + ok(r['도장']) + '</td><td class="c">' + ok(r['도장 정산']) + '</td><td class="c">' + (r['포장'] ? ok(1) : '<span class="sg na">칸 없음</span>') + '</td><td class="c">' + ok(r['출하']) +
+          '</td><td class="c">' + ok(r['도장']) + '</td><td class="c">' + ok(r['도장 정산']) + '</td><td class="c">' + (r['포장'] ? ok(1) : '<span class="sg na" title="포장 칸이 없어 도장 + 근무일 2일로 추정">D+2 추정</span>') + '</td><td class="c">' + ok(r['출하']) +
           '</td>' + ['in', 'ga', 'yj', 'dj', 'sh'].map(k => '<td class="n">' + cnt(s, k) + '</td>').join('') + '</tr>';
       }).join('') + '</tbody>';
     $('rExcl').textContent = parsed.excluded.length ? '제외한 시트 (범위 밖): ' + parsed.excluded.join(' · ') : '';
@@ -218,7 +218,7 @@
         const parsed = PJ.compact(PJ.parseWorkbook(XLSX, wb));
         if (!parsed.sheets.length) throw new Error('범위 안의 시트를 찾지 못했습니다');
         const cd = PJ.closeDateOf(f.name, parsed.baseDate), m = PJ.ym(cd);
-        cDraft.push({ name: f.name, cd, m, parsed, stats: PJ.closeStats(parsed, m), issues: (parsed.issues || []).length, byName: cd !== parsed.baseDate || /_\d{6}/.test(f.name) });
+        cDraft.push({ name: f.name, cd, m, parsed, stats: PJ.closeStats(parsed, m, cd), issues: (parsed.issues || []).length, byName: cd !== parsed.baseDate || /_\d{6}/.test(f.name) });
       } catch (err) { cDraft.push({ name: f.name, err: err.message || String(err) }); }
     }
     cDraft.sort((a, b) => String(a.m || '').localeCompare(String(b.m || '')));
