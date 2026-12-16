@@ -16,7 +16,7 @@ body{font-family:var(--font-k);background:var(--paper);color:var(--ink);font-siz
 button{font:inherit;cursor:pointer}
 ::selection{background:var(--signal);color:var(--ink)}
 
-.page{padding:18px 22px 48px;max-width:1560px}
+.page{padding:18px 22px 48px}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
 .bar:has(>h1){padding-bottom:10px;margin-bottom:14px;border-bottom:2px solid var(--ink)}
 .bar h1{font-size:18px;font-weight:800;letter-spacing:-.4px;margin-right:6px}

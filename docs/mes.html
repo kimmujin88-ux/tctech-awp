@@ -17,7 +17,7 @@
   --font-n:"JetBrains Mono","Roboto Mono",ui-monospace,Consolas,monospace;
 }
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--paper);color:var(--ink);font-family:var(--font-k);font-size:13px;padding:18px 22px 48px;min-height:100vh;-webkit-font-smoothing:antialiased;max-width:1560px}
+body{background:var(--paper);color:var(--ink);font-family:var(--font-k);font-size:13px;padding:18px 22px 18px;min-height:100vh;-webkit-font-smoothing:antialiased}
 .num{font-family:var(--font-n);font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit}
 ::selection{background:var(--signal);color:var(--ink)}
@@ -66,6 +66,7 @@ h1 .yy{color:var(--steel);font-weight:600;font-size:14px;margin-right:6px}
 .chip:hover{border-color:var(--ink2)}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:inset 0 -3px 0 var(--signal)}
 .chip .dot{display:none}
+.pickrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-bottom:12px}.pickrow>div{margin-bottom:0}
 
 .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
 .kpi{background:var(--card);border:1px solid var(--rule);border-top:2px solid var(--ink);padding:8px 13px 9px}
@@ -81,7 +82,9 @@ h1 .yy{color:var(--steel);font-weight:600;font-size:14px;margin-right:6px}
 .sec .tag{font-size:11px;font-weight:700;color:#fff;background:var(--ink);padding:1px 7px;letter-spacing:0}
 .sec .note{font-size:11.5px;color:var(--steel);font-weight:400;letter-spacing:0}
 
-.grid{display:grid;grid-template-columns:repeat(var(--gcols,4),1fr);gap:8px;margin-bottom:12px}
+/* 열 수는 폭과 모델 수로 정하고(fitGrid), 마지막 줄은 남는 폭을 나눠 가져 빈칸이 생기지 않는다 */
+.grid{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.grid>.card{flex:1 1 calc((100% - 8px*(var(--gcols,4) - 1))/var(--gcols,4) - 1px);min-width:0}
 .card{background:var(--card);border:1px solid var(--rule);border-top:2px solid var(--ink);padding:9px 13px 8px;position:relative;cursor:pointer}
 .card.dimmed{opacity:.35}
 .card.soon{cursor:default;opacity:.7;border-style:dashed;border-top-style:solid;border-top-color:var(--rule)}
@@ -212,9 +215,8 @@ tfoot td,tfoot td:first-child{background:var(--ink)!important;color:#fff;font-we
 .saved{font-size:12px;color:var(--good);align-self:center;opacity:0;transition:.4s}
 .saved.show{opacity:1}
 
-@media(max-width:1280px){.grid{--gcols:3!important}.kpis{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:1000px){.grid{--gcols:2!important}}
-@media(max-width:760px){.grid,.kpis{grid-template-columns:1fr}body{padding:14px}}
+@media(max-width:1280px){.kpis{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:760px){.kpis{grid-template-columns:1fr}body{padding:14px}}
 
 /* ── 데이터 관리 접기 ── */
 .dm{background:var(--card);border:1px solid var(--rule);border-top:2px solid var(--ink);margin-bottom:14px}
@@ -259,8 +261,7 @@ tfoot td,tfoot td:first-child{background:var(--ink)!important;color:#fff;font-we
   <span class="perlbl" id="perLbl"></span>
 </div>
 
-<div class="plants" id="plants"></div>
-<div class="chips" id="chips"></div>
+<div class="pickrow"><div class="plants" id="plants"></div><div class="chips" id="chips"></div></div>
 
 <div class="kpis">
   <div class="kpi today"><div class="lb" id="kTodayLb">금일 실적 / 계획</div><div class="v num" id="kToday"></div><div class="cmp" id="kTodayCmp"></div></div>
@@ -624,6 +625,15 @@ function donut(pct,color){
    <text x="44" y="56" text-anchor="middle" class="plb">진도 달성</text></svg>`;
 }
 
+/* ══════════ 화면 폭에 맞추기 ══════════ */
+function fitGrid(){
+  const g=document.getElementById('grid'), n=g.children.length, w=g.clientWidth; if(!n||!w) return;
+  const max=Math.max(1,Math.floor((w+8)/258)), rows=Math.ceil(n/max);
+  g.style.setProperty('--gcols',Math.ceil(n/rows));
+}
+let _fitW='';
+function fitPage(){ const k=document.getElementById('svgwrap').clientWidth+'x'+innerHeight; fitGrid(); if(k===_fitW||k[0]==='0'||!document.querySelector('#svgwrap svg')) return; _fitW=k; renderChart(); }
+
 /* ══════════ 모델 카드 ══════════ */
 function renderGrid(){
   const {rs,re,ed}=period();
@@ -656,6 +666,7 @@ function renderGrid(){
         <span class="n num ${gap>0?'pos':gap<0?'neg':'zero'}">${gap>0?'+':''}${gap}대 ${gap>0?'▲':gap<0?'▼':'—'}</span></div>
     </div>`;
   }).join('');
+  fitGrid();
   document.querySelectorAll('.card[data-m]').forEach(c=>c.onclick=()=>{
     filter=(filter===c.dataset.m)?'all':c.dataset.m;renderAll();});
 }
@@ -678,8 +689,11 @@ function renderChart(){
   const maxBar=Math.max(1,...dp,...da);
   const maxCum=Math.max(1,sp,sa)*1.06;   /* 상단 여백: 누계선이 천장에 붙어 라벨이 잘리는 것 방지 */
 
-  const W=1240,H=214,padL=32,padR=44,padT=12,padB=36;
-  const cw=(W-padL-padR)/N, bw=Math.min(11,cw*0.34);
+  /* 실제 크기로 그려 글자가 줄지 않게 하고, 화면 아래 남는 높이까지 채운다 */
+  const wrap=document.getElementById('svgwrap'), W=Math.max(560,wrap.clientWidth||1240);
+  const H=Math.round(Math.max(230,Math.min(420,innerHeight-(wrap.getBoundingClientRect().top+scrollY)-84)));
+  const padL=32,padR=44,padT=14,padB=36;
+  const cw=(W-padL-padR)/N, bw=Math.min(16,cw*0.34);
   const yB=v=>padT+(H-padT-padB)*(1-v/maxBar);
   const yC=v=>padT+(H-padT-padB)*(1-v/maxCum);
   const x0=H-padB;
@@ -694,7 +708,7 @@ function renderChart(){
     const v=Math.round(maxCum/4*i);
     s+=`<text x="${W-padR+6}" y="${yC(v)+3}" text-anchor="start" class="axisR num">${v}</text>`;
   }
-  const showLbl=N<=16;   /* 좁은 2단 열: 라벨 간소화 */
+  const showLbl=cw>=17;   /* 좁은 2단 열: 라벨 간소화 */
   for(let i=0;i<N;i++){
     const d=rs+i, cx=cxOf(i);
     const p=dp[i],a=da[i];
@@ -1254,6 +1268,8 @@ document.getElementById('btnQuery').onclick=()=>{
 };
 
 /* ══════════ 렌더 ══════════ */
+let _fitT; new ResizeObserver(()=>{clearTimeout(_fitT);_fitT=setTimeout(fitPage,80);}).observe(document.documentElement);
+addEventListener('resize',()=>{clearTimeout(_fitT);_fitT=setTimeout(fitPage,80);});
 function renderAll(){renderChips();renderKpis();renderAlerts();renderGrid();renderChart();renderWeeks();renderAdvSum();}
 setMonth(curMonth);
 /* 페이지 로드 시 자동 연동: 저장된(기본 ON) 설정이면 즉시 1회 동기화 후 주기 갱신 */
