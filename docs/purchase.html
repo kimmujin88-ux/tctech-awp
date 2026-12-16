@@ -788,6 +788,47 @@ tr.sel td,table.lg tr.sel td{background:#FFF1C2}
 .bsr b{color:var(--ink)}.bsr b em{color:var(--steel)}
 .dbar i{background:#C96F22}.rbar i{background:#2A5DB0}
 .dbar,.rbar{background:#E7E4DC;border-radius:0}
+/* 한눈 요약 (임원 보고용) */
+.xw{display:grid;gap:12px}
+.xw .dc{margin:0;min-width:0}
+.xb{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:1px 7px;white-space:nowrap;border:1px solid var(--rule);background:var(--panel);color:#3A3F45}
+.xb i{font-style:normal;font-size:9px}
+.xb.ok{color:#1E7B55;background:#E3F1EA;border-color:#A9D3BE}.xb.warn{color:#8A4D00;background:#FCEFD2;border-color:#E9CC8E}.xb.bad{color:#B8232B;background:#F9E1E2;border-color:#E8B4B7}
+.xh{display:flex;align-items:center;gap:16px;background:var(--card);border:1px solid var(--rule);border-left:6px solid #8C939C;padding:14px 18px}
+.xh.ok{border-left-color:#1E7B55}.xh.warn{border-left-color:#C77700}.xh.bad{border-left-color:#B8232B}
+.xh>.xb{font-size:14px;padding:5px 12px}
+.xh h3{font-size:19px;font-weight:800;letter-spacing:-.4px;color:var(--ink)}
+.xh p.xs{color:#8A4D00}
+.xh p{font-size:13px;color:#3A3F45;margin-top:3px}
+.xks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.xk{background:var(--card);border:1px solid var(--rule);border-top:2px solid var(--ink);padding:12px 16px 13px;cursor:pointer;min-width:0}
+.xk:hover,.xt li:hover,.xtb tbody tr:hover td{background:#FFF7DA}
+.xk:focus-visible,.xt li:focus-visible{outline:2px solid var(--signal)}
+.xk h4{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:22px;font-size:13.5px;font-weight:700;color:var(--ink)}
+.xv{font:700 32px/1.1 var(--font-n);letter-spacing:-1.2px;margin:9px 0 7px;color:var(--ink);white-space:nowrap}
+.xv small{font:500 14px var(--font-k);letter-spacing:0;margin-left:4px;color:var(--steel)}
+.xk p{font-size:12px;color:#4A4F55;line-height:1.45;word-break:keep-all}
+.xg{display:grid;gap:12px}.xg.a{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.xg.b{grid-template-columns:repeat(2,minmax(0,1fr))}
+.xt{list-style:none;margin:0;padding:0}
+.xt li{display:grid;grid-template-columns:62px minmax(0,1fr) 12px;gap:10px;align-items:center;padding:9px 4px;border-top:1px solid #E7E4DC;cursor:pointer}
+.xt li>.xb{justify-self:start}
+.xt b{display:block;font-size:13.5px;color:var(--ink)}.xt span:not(.xb){font-size:12px;color:#4A4F55;word-break:keep-all}.xt em{font-style:normal;color:var(--steel)}
+.xe{padding:36px 0;text-align:center;color:var(--steel);font-size:13px}
+.xtb{width:100%;border-collapse:collapse;font-size:12.5px}
+.xtb th{background:var(--panel);color:#2B3036;font-size:12px;font-weight:700;padding:6px 8px;text-align:left;border:0;border-bottom:1.5px solid #2B3036;white-space:nowrap;position:static}
+.xtb td{padding:8px;border:0;border-bottom:1px solid #E7E4DC;white-space:nowrap}
+.xtb .r{text-align:right}.xtb .c{text-align:center}
+.xtb tbody tr{cursor:pointer}.xtb td>span:not(.xb):not(.xr){font-size:11.5px;color:var(--steel);margin-left:6px}
+.bxw .dbp button{white-space:nowrap}
+@media(max-width:1250px){.bxw .dband{grid-template-columns:1fr auto;grid-template-areas:"t f" "p p"}}
+@media(max-width:760px){.bxw .dband{grid-template-columns:minmax(0,1fr);grid-template-areas:"t" "f" "p"}.bxw .dbp{overflow-x:auto}.bxw .dbf{flex-wrap:wrap}}
+.xrc{width:30%;min-width:130px}.xrc b{display:inline-block;width:52px;text-align:right;font:600 12px var(--font-n)}
+.xr{position:relative;display:inline-block;width:calc(100% - 58px);height:8px;background:#E7E4DC;vertical-align:middle}
+.xr i{position:absolute;left:0;top:0;bottom:0;background:#2A5DB0}.xr u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink)}
+.xn{font-size:11.5px;color:var(--steel)}
+@media(max-width:1100px){.xks{grid-template-columns:repeat(3,minmax(0,1fr))}.xg.a,.xg.b{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.xks{grid-template-columns:repeat(2,minmax(0,1fr))}.xh{flex-direction:column;align-items:flex-start;gap:8px}.xg.b .dc{overflow-x:auto}}
+@media print{.xw{gap:8px}.xks{grid-template-columns:repeat(5,1fr)}.xg.a{grid-template-columns:1.6fr 1fr}.xg.b{grid-template-columns:1fr 1fr}.xh,.xk,.xb,.xr,.xr i,.xr u{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 @media print{.dband,.bxw .dband{border:0}}
 </style>
 </head>
@@ -1575,7 +1616,7 @@ const view=$('view');
 
 function paintNav(){
   if(EMBED){                                  // 바깥 메뉴가 있으므로 안쪽 메뉴는 숨김 — 대시보드의 조회 조건만 남긴다
-    const dash = cur().scr==='dash';
+    const q0 = cur().st, dash = cur().scr==='dash' && ((q0.page&&q0.page!=='exec') || !!(q0.fFrom||q0.fTo||q0.fKind||q0.fOwner));   // 한눈 요약에서는 조회 조건을 숨긴다 (조건이 걸려 있으면 보임)
     $('lnb').classList.add('embed'); $('lnb').classList.toggle('fold', folded);
     $('lnb').hidden = !dash;
     $('nav').innerHTML = dash ? filterRail() : '';
@@ -1954,11 +1995,11 @@ const dArrow = (v,goodUp) => v===0?'<span class="dz">― 변동 없음</span>':`
 VIEWS.dash = function(){
   const s=st();
   if(!s.base) s.base=defMonth();
-  if(!s.page) s.page='sum';
+  if(!s.page) s.page='exec';
   const D=dashData(s), M=D.M, P=s.page;
   const months=[...new Set(RECEIPTS.map(r=>ym(r.date)).concat(ORDERS.map(o=>ym(o.due))))].sort();
   const mm=ymL(M), tdL=TODAY.slice(5).replace('-','/');
-  const PAGES=[['sum','종합 상황판','발주 · 입고 · 마감을 한 화면에'],['risk','입고 진도 · 리스크','어느 모델이 앞서고, 미입고 잔액이 어디에 몰렸는지'],['rank','모델 순위표','모델마다 발주 · 입고 · 잔액 · 다음 달 변화']];
+  const PAGES=[['exec','한눈 요약','지금 괜찮은지, 무엇을 확인할지'],['sum','실무 상세','발주 · 입고 · 마감 그래프 전체'],['risk','입고 진도 · 리스크','어느 모델이 앞서고, 미입고 잔액이 어디에 몰렸는지'],['rank','모델 순위표','모델마다 발주 · 입고 · 잔액 · 다음 달 변화']];
   const pg=PAGES.find(x=>x[0]===P)||PAGES[0];
   const band=`<div class="dband">
     <div class="dbt"><div class="dbc">SCR-010 · 대시보드</div><h2>${pg[1]}</h2><p>${pg[2]} · ${mm} 발주서 기준 · ${D.cur0?TODAY.slice(5).replace('-','월 ')+'일 현재':'월 전체'}</p></div>
@@ -1969,9 +2010,9 @@ VIEWS.dash = function(){
     <nav class="dbp noprint" role="tablist">${PAGES.map(([k,t])=>`<button role="tab" data-dpage="${k}" aria-selected="${k===P}">${t}</button>`).join('')}</nav>
   </div>`;
   const note=D.F.on?`<div class="hint">조회 조건 — ${[s.fFrom||s.fTo?`기간 ${s.fFrom||'처음'}~${s.fTo||'끝'}`:'', s.fVendor?vOf(s.fVendor).name:'', s.fKind||'', s.fOwner||''].filter(Boolean).join(' · ')} 적용 중</div>`:'';
-  const wrap=h=>P==='sum'?`<div class="bxw">${h}</div>`:h;   // 종합 상황판(v1.9)만 검은 바탕
+  const wrap=h=>(P==='sum'||P==='exec')?`<div class="bxw">${h}</div>`:h;   // 종합 상황판(v1.9)만 검은 바탕
   if(!D.os.length&&!D.rs.length) return wrap(band+note+emptySlot(mm+' 발주 · 입고가 없습니다','기준월을 바꾸거나 업체 · 조회 조건을 넓혀 보세요.'));
-  const body = P==='risk'?dashRisk(D,s):(P==='rank'?dashRank(D,s):dashBoard(D,s));
+  const body = P==='exec'?dashExec(D,s):P==='risk'?dashRisk(D,s):(P==='rank'?dashRank(D,s):dashBoard(D,s));
   return wrap(band+note+body);
 };
 
@@ -2229,15 +2270,103 @@ function dashBoard(D,s){
       ax:eok,fmt:v=>won(v)+'원',today:D.cur0?tdD-1:null,every:5}),'누적 납기와 입고 금액')+bxLeg([['누적 납기 금액','#8C939C'],['누적 입고 금액','#2A5DB0']]));
   /* h 일별 입고 · 납기 대수 (평균선) */
   const av=a=>{ const n=a.filter(v=>v>0); return n.length?Math.round(n.reduce((x,v)=>x+v,0)/n.length*10)/10:0; };
-  const h=`<section class="bp" style="grid-area:h"><h3>일별 입고 대수<span>빨간 선 = 입고일 평균 ${av(rcvQ)}대</span></h3>
+  const h=`<section class="bp" style="grid-area:h"><h3>일별 입고 대수<span>검은 선 = 입고일 평균 ${av(rcvQ)}대</span></h3>
       ${vz(56,el=>dvLines(el,{labels:days.map(dl),series:[{n:'입고 대수',c:'#2A5DB0',v:upto(rcvQ),w:1.5}],ref:{v:av(rcvQ),c:'#15181C',n:'입고일 평균',lab:String(av(rcvQ))},ax:v=>won(v),fmt:v=>won(v)+'대',ticks:2,every:7}),'일별 입고 대수')}
-      <h3 style="margin-top:6px">일별 납기 대수<span>빨간 선 = 납기일 평균 ${av(dueQ)}대</span></h3>
+      <h3 style="margin-top:6px">일별 납기 대수<span>검은 선 = 납기일 평균 ${av(dueQ)}대</span></h3>
       ${vz(56,el=>dvLines(el,{labels:days.map(dl),series:[{n:'납기 대수',c:'#8C939C',v:dueQ,w:1.5}],ref:{v:av(dueQ),c:'#15181C',n:'납기일 평균',lab:String(av(dueQ))},ax:v=>won(v),fmt:v=>won(v)+'대',ticks:2,every:7,today:D.cur0?tdD-1:null}),'일별 납기 대수')}</section>`;
   return kpis+`<div class="bxg">${a1}${b1}${c1}${d1}${e1}${a2}${b2}${c2}${d2}${e2}${a3}${b3}${c3}${d3}${e3}${a4}${f}${g}${h}</div>`;
 }
 
 function dashWeeks(M){ const [y,m]=M.split('-').map(Number), last=new Date(Date.UTC(y,m,0)).getUTCDate(), out=[]; let a=1;
   for(let d=1;d<=last;d++){ const w=new Date(Date.UTC(y,m-1,d)).getUTCDay(); if(w===0||d===last){ out.push({a,b:d}); a=d+1; } } return out; }
+
+/* ============================================================
+   ⓪ 한눈 요약 (임원 보고용) — 결론 → 지표 5개 → 계획 대비 실적 → 확인할 일 → 업체 · 모델
+   한 숫자는 한 번만. 자세한 그래프는 「실무 상세」에 둔다. 판정은 납기일과 건수로만 하고 임의 목표치는 쓰지 않는다.
+   ============================================================ */
+const XS = {ok:['●','정상'], warn:['◐','주의'], bad:['▲','지연'], info:['―','진행 중'], none:['?','자료 없음']};
+const xBadge = (k,t) => `<span class="xb ${k}"><i>${XS[k][0]}</i>${t||XS[k][1]}</span>`;
+function dashExec(D,s){
+  const M=D.M, [Y,Mo]=M.split('-').map(Number), last=new Date(Date.UTC(Y,Mo,0)).getUTCDate(), mon=Mo, nmon=+D.NX.slice(5,7);
+  const sum=(a,f)=>a.reduce((t,x)=>t+(f(x)||0),0), md=d=>(+d.slice(5,7))+'/'+(+d.slice(8,10));
+  const past=M<ym(TODAY), fut=M>ym(TODAY), noR=!fut&&!recvMonthSet().has(M);
+  const cut=past?'9999-12-31':(fut?'0000-00-00':TODAY), cutL=past?'월말':'오늘';
+  const val=o=>D.left(o)*(o.price||0), NM=bxNames(D.models), lab=m=>NM.get(m.b.id)||m.b.label;
+  const dueL=D.os.filter(o=>o.due<=cut), dueQ=sum(dueL,o=>o.qty), dueA=sum(dueL,oAmt), shortQ=sum(dueL,D.left);
+  const lateQ=sum(D.late,D.left), ms=D.models.filter(m=>m.plan>0), remM=ms.filter(m=>m.remAmt>0).sort((a,b)=>b.remAmt-a.remAmt);
+  const rate=pct1(D.oAmtT-D.remAmt,D.oAmtT), planRate=pct1(dueA,D.oAmtT);
+  const early=D.os.filter(o=>o.due>cut&&recvQty(o)>0), earlyQ=past?0:sum(early,recvQty)+D.nextQ;
+  const openA=D.rAmtT-D.cAmtT;
+
+  /* 앞으로 7일 (이번 달만) — 월이 바뀌어도 이어서 본다 */
+  const end7=new Date(Date.parse(TODAY)+7*864e5).toISOString().slice(0,10), g7={};
+  if(D.cur0) scopeO().filter(o=>D.F.o(o)&&o.due>=TODAY&&o.due<=end7&&D.left(o)>0).forEach(o=>{ const x=g7[o.bom]=g7[o.bom]||{b:bomOf(o.bom),q:0,a:0,first:o.due}; x.q+=D.left(o); x.a+=val(o); if(o.due<x.first) x.first=o.due; });
+  const s7=Object.values(g7).sort((a,b)=>a.first<b.first?-1:(a.first>b.first?1:b.a-a.a));
+  const zero7=s7.filter(x=>{ const m=ms.find(y=>y.b.id===x.b.id); return m&&m.got===0; });
+  const near=d=>D.cur0&&d>=TODAY&&dDays(TODAY,d)<=DUE_SOON, soon0=zero7.filter(x=>near(x.first));      // D-2 안 납기인데 입고 0대
+
+  /* 전체 판정 */
+  const lv=noR?'none':(D.late.length?'bad':(D.badR.length||soon0.length||(past&&openA>0)?'warn':(fut?'info':'ok')));
+  const top2=remM.slice(0,2), t2=pct1(sum(top2,m=>m.remAmt),D.remAmt);
+  const headT = noR ? `${mon}월 입고 자료가 아직 등록되지 않아 판정할 수 없습니다.`
+    : fut ? `${mon}월은 아직 시작 전입니다. 발주 ${eok(D.oAmtT)}원 · ${won(D.qty)}대가 잡혀 있습니다.`
+    : D.late.length ? `납기가 지난 미입고가 ${D.late.length}라인 · ${won(lateQ)}대 있습니다.`
+    : !dueL.length ? `아직 납기가 돌아온 발주가 없습니다.`
+    : shortQ ? `납기 지연은 없습니다. 오늘 납기분 ${won(shortQ)}대가 아직 들어오지 않았습니다.`
+    : `${cutL}까지 납기 ${won(dueQ)}대가 모두 들어왔습니다.`;
+  const headD = D.remAmt>0&&remM.length ? `남은 물량은 ${won(D.remQ)}대 · ${eok(D.remAmt)}원이며, ${remM.length>2?`이 가운데 <b>${top2.map(m=>esc(lab(m))).join(' · ')}</b>가 ${t2}%입니다.`:`${remM.map(m=>esc(lab(m))).join(' · ')} 물량입니다.`}`
+    : (D.os.length?'이달 발주 물량이 모두 들어왔습니다.':'');
+  const head=`<section class="xh ${lv}">${xBadge(lv)}<div><h3>${headT}</h3>${soon0.length?`<p class="xs">${D.late.length?'또한':'다만'} ${soon0.map(x=>`<b>${esc(NM.get(x.b.id)||x.b.label)}</b> ${won(x.q)}대(${md(x.first)} 납기)`).join(' · ')}는 납기가 코앞인데 아직 입고가 없습니다.</p>`:''}<p>${headD}</p></div></section>`;
+
+  /* 지표 5개 — 큰 숫자 하나 + 비교 한 줄 */
+  const nx=D.oAmtT?Math.round((D.nxAmt-D.oAmtT)/D.oAmtT*1000)/10:0;
+  const k=(t,b,v,u,d,go)=>`<article class="xk" data-dgo="${go}" tabindex="0"><h4>${t}${b}</h4><div class="xv">${v}<small>${u}</small></div><p>${d}</p></article>`;
+  const kpis=`<div class="xks">
+    ${k('발주','',eok(D.oAmtT),'원',`${won(D.qty)}대 · ${nmon}월 ${D.nxSt} ${D.nxAmt?eok(D.nxAmt)+'원 ('+(nx>0?'+':'')+nx+'%)':''}`,'page:rank')}
+    ${k('입고',noR?xBadge('none'):'',eok(D.rAmtT),'원',`${won(D.rcvQ)}대 · ${D.rs.length}건`,'scr:recvst')}
+    ${k('입고 진도',noR?xBadge('none'):(fut||!dueL.length?xBadge('info','납기 전'):(D.late.length?xBadge('bad'):(shortQ?xBadge('info','오늘 납기 대기'):xBadge('ok')))),
+        noR||!dueL.length?'-':pct1(dueQ-shortQ,dueQ),noR||!dueL.length?'':'%',dueL.length?`${cutL}까지 납기 ${won(dueQ)}대 중 ${won(dueQ-shortQ)}대 입고`:'납기가 돌아온 발주 없음',D.late.length?'list:late':'scr:precon')}
+    ${k('입고율',noR?xBadge('none'):(fut?xBadge('info','납기 전'):(rate>=planRate?xBadge('ok','일정 이상'):xBadge(D.late.length?'bad':'warn','일정 미달'))),rate,'%',`${cutL}까지 일정상 ${planRate}% · 미입고 ${eok(D.remAmt)}원`,'page:risk')}
+    ${k('매입 마감',!D.rAmtT?xBadge('info','대상 없음'):(openA<=0?xBadge('ok','완료'):(past?xBadge('warn','마감 필요'):xBadge('info','월말 전'))),pct1(D.cAmtT,D.rAmtT),'%',`미마감 ${eok(openA)}원 · ${D.openR.length}건`,'scr:close')}
+  </div>`;
+
+  /* 누적 계획 대비 실적 */
+  const days=Array.from({length:last},(_,i)=>i+1), dn=x=>+String(x).slice(8,10), td=D.cur0?+TODAY.slice(8,10):(past?last:0);
+  let a=0,b=0; const cD=days.map(d=>a+=sum(D.os.filter(o=>dn(o.due)===d),oAmt)), cR=days.map(d=>{ b+=sum(D.rs.filter(r=>dn(r.date)===d),rAmt); return d<=td&&!noR?b:null; });
+  const gap=td&&!noR?cR[td-1]-cD[td-1]:null;
+  const chart=`<article class="dc xc"><header><div><h3>발주 일정 대비 입고 (누적 금액)</h3>
+      <p>${gap==null?'발주서 납기일 기준 누적':`${cutL} 기준 일정 ${eok(cD[td-1])}원 · 입고 ${eok(cR[td-1])}원 → <b>${eok(Math.abs(gap))}원 ${gap>=0?'앞섬':'뒤처짐'}</b>`}</p></div>
+      ${dvLegend([['일정 (납기일)','#8C939C',true],['입고','#2A5DB0',true]])}</header>
+    ${vz(236,el=>dvLine(el,{labels:days.map(d=>mon+'/'+d),series:[{n:'일정 (납기일)',c:'#8C939C',v:cD,dash:true},{n:'입고',c:'#2A5DB0',v:cR}],ax:eok,fmt:v=>won(v)+'원',short:v=>eok(v)+'원',today:D.cur0?td-1:null,todayLab:'오늘'}),'발주 일정 대비 입고 누적 금액')}</article>`;
+
+  /* 확인할 일 — 급한 순서, 최대 5개 */
+  const T=[];
+  if(noR) T.push(['none',`${mon}월 입고 자료 등록`,'입고 자료가 없어 지연 여부를 알 수 없습니다','scr:recv']);
+  if(D.late.length) T.push(['bad',`납기 지연 ${D.late.length}라인 · ${won(lateQ)}대`,`${eok(sum(D.late,val))}원 · 가장 오래된 납기 ${md(D.late.map(o=>o.due).sort()[0])}`,'list:late']);
+  if(D.badR.length) T.push(['warn',`금액 불일치 ${D.badR.length}건`,'산출 · ERP · 매입 금액이 서로 다름','list:bad']);
+  if(past&&openA>0) T.push(['warn',`${mon}월 매입 마감 ${D.openR.length}건 남음`,`미마감 ${eok(openA)}원`,'scr:close']);
+  if(zero7.length) T.push(['warn',`7일 안 납기인데 입고 0대 — ${zero7.length}개 모델`,zero7.slice(0,3).map(x=>`${esc(NM.get(x.b.id)||x.b.label)} ${won(x.q)}대 (${md(x.first)})`).join(' · ')+(zero7.length>3?` 외 ${zero7.length-3}`:''),'scr:precon']);
+  if(s7.length) T.push(['info',`7일 안 납기 잔량 ${won(sum(s7,x=>x.q))}대`,`${md(TODAY)}~${md(end7)} · ${eok(sum(s7,x=>x.a))}원 · ${s7.length}개 모델`,'scr:precon']);
+  if(D.cur0&&earlyQ>0) T.push(['info',`납기보다 먼저 입고 ${won(earlyQ)}대`,'지연 위험은 낮지만 보관 공간과 매입 시점 확인','list:early']);
+  const todo=`<article class="dc"><header><div><h3>확인할 일</h3><p>급한 순서 · 누르면 해당 화면으로</p></div></header>
+    ${T.length?`<ol class="xt">${T.slice(0,5).map(([l,t,d,go])=>`<li data-dgo="${go}" tabindex="0">${xBadge(l,l==='info'?'참고':(l==='warn'?'확인':''))}<div><b>${t}</b><span>${d}</span></div><em>›</em></li>`).join('')}</ol>`:'<div class="xe">확인할 일이 없습니다</div>'}</article>`;
+
+  /* 업체별 · 모델별 — 표로 */
+  const bar=(r,p)=>`<span class="xr"><i style="width:${Math.min(100,r)}%"></i>${p==null?'':`<u style="left:${Math.min(100,p)}%"></u>`}</span><b>${r}%</b>`;
+  const stOf=(list,due)=>noR?xBadge('none'):(list.some(o=>D.sig(o)==='late')?xBadge('bad'):(list.every(o=>D.left(o)<=0)?xBadge('ok','완료'):list.some(o=>soon0.some(x=>x.b.id===o.bom))?xBadge('warn','임박'):(due?xBadge('ok'):xBadge('info','납기 전'))));
+  const row=(n,sub,list,at)=>{ const A=sum(list,oAmt), R=sum(list,val), dl=list.filter(o=>o.due<=cut);
+    const nd=list.filter(o=>D.left(o)>0).map(o=>o.due).sort()[0];
+    return `<tr ${at}><td><b>${esc(n)}</b>${sub?`<span>${esc(sub)}</span>`:''}</td><td class="r num">${eok(A)}</td><td class="r num">${eok(R)}</td><td class="xrc">${bar(pct1(A-R,A),fut?null:pct1(sum(dl,oAmt),A))}</td><td class="c num">${nd?md(nd):'-'}</td><td class="c">${stOf(list,dl.length)}</td></tr>`; };
+  const thd=n=>`<thead><tr><th>${n}</th><th class="r">발주</th><th class="r">미입고</th><th>입고율</th><th class="c">다음 납기</th><th class="c">상태</th></tr></thead>`;
+  const vs=scopeV().map(v=>({v,l:D.os.filter(o=>bomOf(o.bom).vendor===v.code)})).filter(x=>x.l.length).sort((x,y)=>sum(y.l,oAmt)-sum(x.l,oAmt));
+  const vt=`<article class="dc"><header><div><h3>업체별 현황</h3><p>발주금액 큰 순 · 세로선 = ${cutL}까지 일정상 입고율</p></div></header>
+    <table class="xtb">${thd('업체')}<tbody>${vs.map(x=>row(vShort(x.v),'',x.l,`data-xv="${x.v.code}"`)).join('')}</tbody></table></article>`;
+  const mt=`<article class="dc"><header><div><h3>미입고 금액 상위 모델</h3><p>상위 ${Math.min(5,remM.length)}개가 미입고의 ${pct1(sum(remM.slice(0,5),m=>m.remAmt),D.remAmt)}%</p></div>
+      <button class="btn sm noprint" data-dpage="rank">전체 모델</button></header>
+    ${remM.length?`<table class="xtb">${thd('모델')}<tbody>${remM.slice(0,5).map(m=>row(m.b.label,vShort(m.v),D.os.filter(o=>o.bom===m.b.id),`data-lbom="${m.b.id}"`)).join('')}</tbody></table>`:'<div class="xe">미입고가 없습니다</div>'}</article>`;
+  return `<div class="xw">${head}${kpis}<div class="xg a">${chart}${todo}</div><div class="xg b">${vt}${mt}</div>
+    <p class="xn">판정 기준 — 지연: 납기일이 지났는데 덜 들어온 라인이 있음 · 주의: 금액 불일치, 지난달 미마감, 2일 안 납기인데 입고 0대 · 금액은 발주서 단가 기준</p></div>`;
+}
 
 /* ② 입고 진도 · 리스크 */
 function dashRisk(D,s){
@@ -2392,6 +2521,7 @@ function bindDash(s){
     else if(k==='list'){ s.page='rank'; s.att=v; s.tab='ALL'; s.lBom=''; paint(); const l=$('dlist'); if(l) l.scrollIntoView({block:'start'}); }
     else if(k==='scr'){ openTab(v, v==='precon'?{oMonth:s.base}:(v==='close'?{cMonth:s.base}:{rMonth:s.base})); } };
   view.querySelectorAll('[data-dgo]').forEach(x=>{ x.onclick=()=>go(x); x.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(x); } }; });
+  view.querySelectorAll('[data-xv]').forEach(x=>x.onclick=()=>{ s.fVendor=x.dataset.xv; s.draft=null; s.lBom=''; s.page='rank'; paint(); });
   view.querySelectorAll('[data-rsort]').forEach(x=>x.onclick=()=>{ const k=x.dataset.rsort; if(s.rsort===k) s.rdir=-(s.rdir||-1); else { s.rsort=k; s.rdir=(k==='label'||k==='vendor')?1:-1; } window._keepScroll=true; paint(); });
   view.querySelectorAll('[data-lbom]').forEach(x=>x.onclick=e=>{ e.stopPropagation(); const id=x.dataset.lbom;
     if(s.page!=='rank'){ s.page='rank'; s.lBom=id; s.att=''; paint(); const l=$('dlist'); if(l) l.scrollIntoView({block:'start'}); return; }
