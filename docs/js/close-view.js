@@ -16,7 +16,8 @@
   let D = null, rev = 0, M = '', V = '';
   const done = () => Object.keys(D.rtot).sort();                                   // 보고서까지 끝난 달
   const months = () => [...new Set([...done(), ...Object.keys(D.vend)])].sort();
-  const vends = () => { const s = new Set(); done().reverse().forEach(m => Object.keys(D.rtot[m]).forEach(v => s.add(v))); Object.values(D.vend).forEach(o => Object.keys(o).forEach(v => s.add(v))); return [...s]; };
+  const vends = () => { const s = new Set(); done().reverse().forEach(m => Object.keys(D.rtot[m]).forEach(v => s.add(v))); Object.values(D.vend).forEach(o => Object.keys(o).forEach(v => s.add(v)));
+    const R = D.rtot[done().slice(-1)[0]] || {}; return [...s].sort((a, b) => (R[b] || 0) - (R[a] || 0)); };   // 최근 달 금액이 큰 순
   const mTot = m => add(Object.values(D.rtot[m] || {}));
 
   /* 한 업체 한 달 — 보고서 기준, 보고서가 없으면 업체 파일 */
@@ -110,6 +111,50 @@
     return '<div class="cl-d">' + A + B + I + '</div>';
   }
 
+  /* ---------- 공정현황 대수 대조 ----------
+     용접 = ERP(용접) 등록 대수 · 도장 = 도장 실적(쇼트만 한 것 포함) · 포장 = 출하 + 백쉽 재출하.
+     포장 업체는 포장 개수가 아니라 출하 대수로 정산해 온 관행을 따른다. 작업 뒤 폐기된 호기는 정산 대상이므로 더한다 */
+  let PC = null;
+  const STG = [['weld', '용접', 'ERP 등록', s => s.erp + (s.erpX || 0)], ['paint', '도장', '도장 실적', s => s.dj + (s.djX || 0)], ['ship', '포장', '출하+재출하', s => s.sh + s.back + (s.shX || 0)]];
+  const mkey = s => String(s).toUpperCase().replace(/\s/g, '').replace('STEERAXLE', 'SA').replace('REARAXLE', 'RA').replace('MAINDECK', 'MD').replace('EXTENSIONDECK', 'ED');
+  /* 업체의 담당 공정 — 업체 파일 양식으로 구분 (이름을 코드에 두지 않는다) */
+  function roles() {
+    const R = {}; Object.keys(D.vend).sort().forEach(m => Object.entries(D.vend[m]).forEach(([v, f]) => { const l = f.lines; if (!l.length) return;
+      if (l.some(x => /제작품|절단품/.test(x.b))) R.ship = v; else if (l.every(x => !x.pn)) R.weld = v; else if (l.every(x => !x.b)) R.paint = v; }));
+    return R;
+  }
+  const linesOf = (m, v, name, pn) => { const F = (D.vend[m] || {})[v], k = mkey(name); return F ? F.lines.filter(l => l.pn ? pn && l.pn.replace(/-B$/, '') === pn : mkey(l.n) === k || mkey(l.n) + 'DC' === k) : []; };
+  function qtyRows(m) {
+    const S = PC && PC[m], R = roles(); if (!S || !D.vend[m]) return null;
+    return Object.keys(S).map(n => { const s = S[n], o = { n };
+      STG.forEach(([k, , , f]) => { const v = R[k], F = v && D.vend[m][v]; if (!F) { o[k] = null; return; } const b = sum(linesOf(m, v, n, s.pn), 'q'), a = f(s); o[k] = { b, a, d: b - a }; });
+      const p0 = (PC[prevOf(m)] || {})[n]; o.pack = s.pack; o.dp = p0 && p0.pack != null && s.pack != null ? s.pack - p0.pack : null; o.pr = price(m, R.ship, n, s.pn); return o; });
+  }
+  /* 단가 — 그 달에 없으면 가장 가까운 앞 달 단가 */
+  function price(m, v, n, pn) { const L = Object.keys(D.vend).filter(x => x <= m).sort().reverse(); for (const x of L) { const l = linesOf(x, v, n, pn).filter(l => !/-B$/.test(l.pn) && l.p); if (l.length) return l[0].p; } return 0; }
+  /* 올해 모든 달의 차이 — 뒤 달에서 상쇄되면 '월 귀속 차이', 남으면 '확인 필요' */
+  function qtyHist() {
+    const G = {}, R = roles(); done().filter(m => m.slice(0, 4) === M.slice(0, 4)).forEach(m => (qtyRows(m) || []).forEach(o => STG.forEach(([k, t]) => { const x = o[k]; if (!x || !x.d) return;
+      const g = G[k + o.n] || (G[k + o.n] = { k, t, n: o.n, v: R[k], sum: 0, l: [], pr: price(m, R[k], o.n, (PC[m][o.n] || {}).pn) }); g.sum += x.d; g.l.push(ms(m) + ' ' + (x.d > 0 ? '+' : '−') + Math.abs(x.d)); })));
+    return Object.values(G).sort((a, b) => (a.sum ? 0 : 1) - (b.sum ? 0 : 1));
+  }
+  function qtyHtml() {
+    if (!PC) return '<div class="empty">공정현황 월 마감 자료를 불러오는 중입니다…</div>';
+    if (PC.err) return '<div class="empty err">공정현황 자료를 불러오지 못했습니다: ' + esc(PC.err) + '</div>';
+    if (!PC[M]) return '<div class="empty">' + ms(M) + ' 월말 공정현황이 아직 없습니다. 「설정 › 자료 올리기 › 월 마감 판」에 월말 파일을 올리면 대조합니다.</div>';
+    const r = qtyRows(M), R = roles(); if (!r) return '<div class="empty">이 달의 업체 파일이 없어 대조할 수 없습니다.</div>';
+    const H = qtyHist(), dt = d => d ? '<b class="k-warn">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</b>' : '<span class="k-ok">일치</span>', tot = (k, f) => add(r.map(o => o[k] ? o[k][f] : 0));
+    const box = STG.map(([k, t]) => { const v = R[k], F = v && (D.vend[M] || {})[v]; if (!F) return '<div class="i"><b>' + t + '</b>업체 파일 없음</div>'; const n = r.filter(o => o[k] && o[k].d).length;
+      return '<div' + (n ? ' class="w"' : '') + '><b>' + t + ' · ' + esc(v) + ' — ' + (n ? '차이 ' + n + '개 모델' : '모두 일치') + '</b>정산 ' + won(sum(F.lines, 'q')) + '대 중 공정현황에 있는 ' + won(tot(k, 'b')) + '대를 대조</div>'; }).join('');
+    const pk = add(r.map(o => o.pack || 0)), pa = add(r.map(o => (o.pack || 0) * o.pr)), dp = r.every(o => o.dp != null) ? add(r.map(o => o.dp)) : null;
+    return '<div class="q-sum">' + box + '<div class="i"><b>포장 완료 · 미출하 ' + won(pk) + '대</b>출하되면 정산될 금액 약 ' + won(pa) + '원' + (dp == null ? '' : ' · 전월보다 ' + (dp > 0 ? '+' : dp < 0 ? '−' : '') + Math.abs(dp) + '대') + '</div></div>' +
+      '<div class="ox"><table class="t"><thead><tr><th rowspan="2">모델</th>' + STG.map(([k, t]) => '<th colspan="3" class="gl">' + t + '</th>').join('') + '<th colspan="3" class="gl">포장 완료 · 미출하 (월말)</th></tr><tr>' + STG.map(x => '<th class="gl">정산</th><th>' + x[2] + '</th><th>차이</th>').join('') + '<th class="gl">대수</th><th>전월 대비</th><th>예상 금액</th></tr></thead><tbody>' +
+      r.map(o => '<tr><td><b>' + esc(o.n) + '</b></td>' + STG.map(([k]) => o[k] ? td(won(o[k].b), 'gl') + td(won(o[k].a)) + '<td class="c">' + dt(o[k].d) + '</td>' : '<td class="c z gl" colspan="3">업체 파일 없음</td>').join('') + td(won(o.pack || 0), 'gl') + td(o.dp == null ? '-' : o.dp ? sgn(o.dp) : '0') + td(won((o.pack || 0) * o.pr)) + '</tr>').join('') +
+      '<tr class="sum"><td>합계</td>' + STG.map(([k]) => td(won(tot(k, 'b')), 'gl') + td(won(tot(k, 'a'))) + '<td class="c">' + (tot(k, 'd') ? (tot(k, 'd') > 0 ? '+' : '−') + Math.abs(tot(k, 'd')) : '0') + '</td>').join('') + td(won(pk), 'gl') + td(dp == null ? '-' : dp ? sgn(dp) : '0') + td(won(pa)) + '</tr></tbody></table></div>' +
+      (H.length ? '<ul class="q-list">' + H.map(g => '<li>' + (g.sum ? '<span class="sg wip">확인 필요</span>' : '<span class="sg ok">누계 일치</span>') + '<b>' + esc(g.n) + ' ' + g.t + '</b> (' + esc(g.v) + ') ' + g.l.join(', ') + '대 — ' + (g.sum ? '그해 누계로 ' + Math.abs(g.sum) + '대 ' + (g.sum > 0 ? '더 정산됨' : '덜 정산됨') + ' (약 ' + won(Math.abs(g.sum) * g.pr) + '원)' : '달만 다르게 잡혔고 합치면 같습니다') + '</li>').join('') + '</ul>' : '<div class="note">' + M.slice(0, 4) + '년에는 모델별 대수 차이가 없습니다.</div>') +
+      '<div class="note">차이 = 정산 − 공정현황. 작업한 뒤 폐기된 호기는 정산 대상이라 포함했습니다. 포장은 포장 개수가 아니라 출하 대수(백쉽 재출하 포함)로 정산하는 기준입니다. 공정현황에 없는 모델은 대조하지 않습니다.</div>';
+  }
+
   function chart() {
     const el = $('chart'); if (!el) return;
     const l = done().slice(-12), v = l.map(mTot), W = Math.max(280, el.clientWidth), H = 236, mx = Math.max(...v, 1), s = W / l.length, bw = Math.min(34, s * .62);
@@ -132,6 +177,7 @@
       '<div class="card"><h2>월별 정산 금액 <small>단위 백만원 · 막대를 누르면 그 달로 이동</small></h2><div id="chart"></div></div></div>' +
       '<div class="cl-two b"><div class="card"><h2>전월 대비 변동이 큰 품목 <small>대수 · 원</small><span class="r lg"><span><i style="background:#2A5DB0"></i>증가</span><span><i style="background:#C96F22"></i>감소</span></span></h2>' + movers(hasP, closed) + '</div>' +
       '<div class="card"><h2>' + M.slice(0, 4) + '년 월별 추이 <small>단위 백만원 · 공급가액</small></h2>' + trend(vs) + '</div></div>' +
+      '<div class="card"><h2>공정현황 대수 대조 <small>' + ml(M) + ' · 업체가 정산받은 대수와 실제 작업 대수 비교</small></h2><div id="qty">' + qtyHtml() + '</div></div>' +
       '<div class="card"><h2>업체 상세 <small>' + ml(M) + '</small></h2><div class="cl-tabs">' + vs.map(v => '<button type="button" data-v="' + esc(v) + '" aria-pressed="' + (v === V) + '">' + esc(v) + '</button>').join('') + '</div>' + detail() + '</div>';
     chart();
   }
@@ -152,6 +198,7 @@
     sheet('업체별 정산', [[ml(M) + ' 사내 협력사 정산' + (D.rtot[M] ? '' : ' (작성 중)')], ['업체', '정규', '비정규', '공급가액', '부가세', '합계', '전월 공급가액', '전월 대비'], ...t, ['합계', ...[1, 2, 3, 4, 5, 6, 7].map(i => add(t.map(r => r[i] || 0)))]], [14, 14, 13, 14, 13, 14, 14, 13]);
     sheet('품목별', [['업체', '구분', '매입처', '품목', '대수', '금액'], ...C.flatMap(([v, c]) => c.it.map(x => [v, x.k, x.b, x.n, x.q, x.a]))], [12, 8, 22, 34, 9, 14]);
     sheet('모델별 단가', [['업체', '구분', '모델', '품번', '단가', '대수', '금액'], ...C.flatMap(([v, c]) => c.lines.map(l => [v, l.b, l.n, l.pn, l.p, l.q, l.a]))], [12, 18, 34, 18, 11, 9, 14]);
+    const Qr = PC && !PC.err && qtyRows(M); if (Qr) sheet('대수 대조', [['모델', ...STG.flatMap(x => [x[1] + ' 정산', x[1] + ' ' + x[2], x[1] + ' 차이']), '포장 완료·미출하', '예상 금액'], ...Qr.map(o => [o.n, ...STG.flatMap(([k]) => o[k] ? [o[k].b, o[k].a, o[k].d] : [null, null, null]), o.pack || 0, (o.pack || 0) * o.pr])], [14, 10, 14, 10, 10, 14, 10, 10, 16, 10, 16, 13]);
     sheet('비정규', [['업체', '작업일', '구분', '작업 내용', '수량', '시간', '단가', '금액', '비고'], ...C.flatMap(([v, c]) => (c.irr || []).map(x => [v, x.d, x.k, x.t, x.q, x.h, x.p, x.a, x.m]))], [12, 12, 8, 70, 8, 8, 10, 12, 36]);
     X.writeFile(wb, ml(M) + ' 업체별 월 마감.xlsx');
   };
@@ -195,4 +242,6 @@
   const { data, error } = await sb.from('app_docs').select('data,revision').eq('id', DOC).maybeSingle();
   if (error) { $('main').innerHTML = '<div class="empty err">자료를 불러오지 못했습니다: ' + esc(error.message) + '</div>'; $('up').disabled = $('xls').disabled = true; return; }
   D = data ? data.data : null; rev = data ? data.revision : 0; paint();
+  try { const o = {}; (await PJ.loadClosings(sb)).forEach(r => { if (r.stats) o[r.month] = r.stats; }); const pn = {}; Object.values(o).forEach(s => Object.keys(s).forEach(n => { if (s[n].pn) pn[n] = s[n].pn; })); Object.values(o).forEach(s => Object.keys(s).forEach(n => { s[n].pn = s[n].pn || pn[n] || ''; })); PC = o; } catch (e) { PC = { err: e.message }; }
+  if ($('qty')) $('qty').innerHTML = qtyHtml();
 })();

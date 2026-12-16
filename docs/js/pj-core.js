@@ -174,16 +174,19 @@
     return baseDate || null;
   }
   const CLOSE_KEYS = ['ga', 'yj', 'erp', 'dj', 'st', 'sh', 'back'];
-  /* 그 달 모델별 집계 — 백쉽 · 폐기 제외 (백쉽 재출하는 따로) */
+  /* 그 달 모델별 집계 — 백쉽 · 폐기 제외 (백쉽 재출하는 따로).
+     업체 정산 대조용: 작업 뒤 폐기된 호기(erpX · djX · shX)는 정산 대상이라 따로 세고, pack = 월말 현재 포장 완료 · 미출하 */
   function closeStats(parsed, m) {
     const out = {};
     parsed.sheets.forEach(s => {
-      const o = {}; CLOSE_KEYS.forEach(k => o[k] = 0);
+      const o = { pn: String(s.pn || ''), erpX: 0, djX: 0, shX: 0, pack: 0 }; CLOSE_KEYS.forEach(k => o[k] = 0);
+      const erpIn = u => !!(u.erpYj && u.erpYj.m === m && /등록/.test(u.erpYj.kind || '등록'));
       s.units.forEach(u => {
         if (u.back) { if (actIn(u, 'sh', m)) o.back++; return; }
-        if (u.scrap) return;
+        if (u.scrap) { if (erpIn(u)) o.erpX++; if (actIn(u, 'dj', m)) o.djX++; if (actIn(u, 'sh', m)) o.shX++; return; }
+        if (u.st.sh && u.st.sh.a && u.st.sh.a.c === 'packed') o.pack++;
         ['ga', 'yj', 'dj', 'sh'].forEach(k => { if (actIn(u, k, m)) o[k]++; });
-        if (u.erpYj && u.erpYj.m === m && /등록/.test(u.erpYj.kind || '등록')) o.erp++;
+        if (erpIn(u)) o.erp++;
         if (u.settle && u.settle.kind === '정산' && u.settle.m === m) o.st++;
       });
       out[s.name] = o;
