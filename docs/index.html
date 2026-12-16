@@ -133,7 +133,7 @@
     { id: 'prod',  code: '02', name: '생산관리', subs: [{ id: 'weld', name: '가접 · 용접', page: 'process.html?v=weld' }, { id: 'paint', name: '도장', page: 'process.html?v=paint' },
                                            { id: 'pack', name: '포장', tag: '보류', note: '공정현황 엑셀에 포장 칸이 생기면 열립니다.' }] },
     { id: 'ship',  code: '03', name: '출하관리', subs: [{ id: 'ship', name: '출하 현황', page: 'process.html?v=ship' }] },
-    { id: 'close', code: '04', name: '업체 마감', subs: [{ id: 'close', name: '업체별 월 마감', stage: 4 }] },
+    { id: 'close', code: '04', name: '업체 마감', subs: [{ id: 'close', name: '업체별 월 마감', page: 'close.html' }] },
     { id: 'set',   code: '05', name: '설정',     subs: [{ id: 'upload', name: '자료 올리기', page: 'upload.html' }, { id: 'account', name: '계정 · 비밀번호', stage: 6 }] }
   ];
   const SUB = {}; GROUPS.forEach(g => g.subs.forEach(s => { s.group = g.id; SUB[s.id] = s; }));

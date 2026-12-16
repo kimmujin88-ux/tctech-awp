@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>업체별 월 마감 — TC TECH 고소차 프레임 통합 관리</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+/* 업체별 월 마감 — 자료는 모두 로그인 뒤 Supabase(app_docs: close.vendor)에서 읽는다 */
+.page{max-width:none}
+.cl-nav{display:inline-flex;border:1px solid var(--ink2);background:var(--card);height:30px;align-items:center}
+.cl-nav button{width:28px;height:28px;border:0;background:none;font-size:16px;font-weight:800}
+.cl-nav button:hover:not(:disabled){background:var(--panel)}.cl-nav button:disabled{opacity:.25}
+.cl-nav b{min-width:104px;text-align:center;font-size:13.5px}
+.cl-head{display:flex;align-items:center;gap:22px;background:var(--card);border:1px solid var(--rule);border-left:6px solid var(--ink);padding:14px 18px;margin-bottom:14px;flex-wrap:wrap}
+.cl-head .amt{font-size:12px;color:var(--steel)}
+.cl-head .amt b{display:block;font:700 27px/1.15 var(--font-n);letter-spacing:-1px;color:var(--ink)}
+.cl-head .amt b small{font:500 14px var(--font-k);margin-left:3px;letter-spacing:0}
+.cl-head .say{flex:1;min-width:280px}
+.cl-head .say h3{font-size:17px;font-weight:800;letter-spacing:-.4px;word-break:keep-all}
+.cl-head .say p{font-size:12.5px;color:#3A3F45;margin-top:3px;word-break:keep-all}
+.cl-why{display:flex;border:1px solid var(--rule)}
+.cl-why div{padding:6px 14px;font-size:11.5px;color:var(--steel);text-align:right}.cl-why div+div{border-left:1px solid var(--rule)}
+.cl-why b{display:block;font:700 14px var(--font-n);color:var(--ink)}
+.cl-two{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.cl-two.b{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+.cl-two>.card{min-width:0}
+.ox{overflow-x:auto}
+.cl-v tbody tr[data-v]{cursor:pointer}
+.cl-v tbody tr.on td{background:#FFF1C2}
+.cl-v td:first-child b{font-size:13px}
+.cl-v td:first-child small{display:block;color:var(--steel);font-size:11px}
+.spark{display:flex;align-items:flex-end;gap:2px;height:26px;justify-content:center}
+.spark i{width:6px;background:#B9B4A8}.spark i.on{background:var(--accent)}
+#chart svg{display:block;width:100%}
+#chart g.m{cursor:pointer}#chart g.m:hover rect.hit{fill:#FFF7DA}
+#chart text{font-family:var(--font-n);font-size:11px;fill:#3A3F45}
+.mv{width:100%;border-collapse:collapse;font-size:12.5px}
+.mv td{padding:6px 6px;border-bottom:1px solid var(--rule2)}
+.mv td.n{text-align:right;font-family:var(--font-n);white-space:nowrap;width:104px;font-weight:600}
+.mv td.q{text-align:right;font-family:var(--font-n);white-space:nowrap;width:104px;color:var(--steel);font-size:11.5px}
+.mv small{color:var(--steel);margin-left:6px}
+.mv .tr{position:relative;height:12px;min-width:90px}.mv .tr::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--ink2)}
+.mv .tr i{position:absolute;top:0;bottom:0;background:#2A5DB0}.mv .tr i.dn{background:#C96F22}
+.lg{display:inline-flex;gap:12px;font-size:11.5px;color:var(--steel)}.lg i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+.cl-tabs{display:flex;border-bottom:2px solid var(--ink);margin-bottom:10px;gap:2px;flex-wrap:wrap}
+.cl-tabs button{border:1px solid var(--rule);border-bottom:0;background:var(--panel);padding:6px 16px;font-size:12.5px;font-weight:700;color:var(--ink2)}
+.cl-tabs button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:inset 0 3px 0 var(--signal)}
+.cl-d{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.cl-d h4{font-size:12.5px;font-weight:800;margin:4px 0 6px}.cl-d h4 small{font-weight:400;color:var(--steel);margin-left:6px}
+.cl-d table.t td.w{white-space:normal;word-break:keep-all;min-width:200px;font-size:11.5px;line-height:1.5}
+.cl-d .full{grid-column:1/-1}
+.pchg{font-size:11px;color:var(--warn);font-weight:700;margin-left:5px}
+.dimt{color:var(--steel)}
+table.t td.z{color:#A3A6A9}
+table.t th.on,table.t td.on{background:#FFF1C2}
+@media(max-width:1180px){.cl-two,.cl-two.b,.cl-d{grid-template-columns:minmax(0,1fr)}}
+@media print{.bar .btn,.cl-nav button,.cl-tabs{display:none}.card{break-inside:avoid}.scroll{max-height:none;overflow:visible}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="page" id="page">
+  <div class="bar"><h1>업체별 월 마감</h1>
+    <span class="cl-nav"><button type="button" id="prev" aria-label="이전 달">‹</button><b id="mlb">—</b><button type="button" id="next" aria-label="다음 달">›</button></span>
+    <span class="meta">사내 협력사 정산 · 공급가액 기준(부가세 별도)</span><span class="sp"></span>
+    <button class="btn" id="xls" type="button">엑셀 받기</button><button class="btn" id="prt" type="button">인쇄</button>
+    <button class="btn pri" id="up" type="button">마감 파일 올리기</button></div>
+  <div id="main"><div class="empty">자료를 불러오는 중입니다…</div></div>
+</div>
+<div class="dlg-bg" id="dlg" hidden><div class="dlg" role="dialog" aria-label="마감 파일 올리기">
+  <button class="x" id="dx" type="button" aria-label="닫기">×</button>
+  <h3>마감 파일 올리기</h3><div class="sub">그 달 폴더에 있는 파일을 한꺼번에 놓으면 됩니다. 파일 이름으로 종류와 월을 구분합니다.</div>
+  <label class="drop" id="drop" tabindex="0"><b>여기에 엑셀 파일들을 끌어다 놓거나, 눌러서 고르세요</b>
+    정산 보고서_종합 · 비정규 작업 내역_종합 · 정산_(업체 이름)<input type="file" id="file" accept=".xlsx,.xls" multiple hidden></label>
+  <div id="dres"></div></div></div>
+
+<script src="vendor/supabase.js"></script>
+<script src="js/common.js"></script>
+<script src="js/close-parse.js"></script>
+<script src="js/close-view.js"></script>
+</body>
+</html>
