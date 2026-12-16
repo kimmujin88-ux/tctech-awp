@@ -82,7 +82,8 @@
   .st .foot .sub{margin:0;white-space:nowrap}.st .foot .flags{margin:0 0 0 auto;padding:0}
   .chart{position:relative;height:170px}.chart svg{position:absolute;inset:0;display:block}
   @media (min-width:1201px){
-    .page{max-width:none;min-height:100vh;padding:12px 18px 14px;display:flex;flex-direction:column;gap:10px}
+    html{overflow-x:hidden;scrollbar-width:thin}
+    .page{width:100vw;max-width:none;min-height:100vh;padding:12px 18px 14px;display:flex;flex-direction:column;gap:10px}
     .page>.bar{margin:0;padding-bottom:7px}.page>.warnline{margin:0}
     .flow{margin:0;grid-template-columns:1fr 84px 1fr 84px 1fr 84px 1fr 84px 1fr}
     .board{flex:1;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:minmax(min-content,1.2fr) minmax(min-content,1fr);gap:10px}

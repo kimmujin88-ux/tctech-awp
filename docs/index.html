@@ -174,7 +174,11 @@
       const q = opt && (opt.m || opt.chip) ? (s.page.includes('?') ? '&' : '?') + new URLSearchParams(Object.fromEntries(Object.entries({ m: opt.m, chip: opt.chip }).filter(([, v]) => v))).toString() : '';
       const gq = s.grp ? (q ? '&' : '?') + 'g=' + encodeURIComponent(s.grp) : '';
       if (!frames[key]) {   // 한 번 연 화면은 숨겼다가 다시 보여 준다 — 입력 중인 내용이 사라지지 않게
-        const f = document.createElement('iframe'); f.src = s.page + q + gq; f.title = s.name; body.appendChild(f); frames[key] = f;
+        const f = document.createElement('iframe'); f._want = s.page + q + gq; f.title = s.name; body.appendChild(f); frames[key] = f;
+        /* 새로 배포한 화면이 바로 보이게 — 브라우저에 저장된 화면이 최신인지 서버에 확인한 뒤 연다 (바뀐 게 없으면 다시 받지 않음) */
+        const go = () => { if (f._want) { const u = f._want; f._want = ''; f.src = u; } };
+        fetch(f._want, { cache: 'no-cache' }).then(r => r.blob()).catch(() => {}).then(go); setTimeout(go, 6000);
+      } else if (frames[key]._want) { frames[key]._want = s.page + q + gq;
       } else {
         try {
           if (s.grp) frames[key].contentWindow.postMessage({ tca: 'buy', grp: s.grp }, location.origin);
