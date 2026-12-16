@@ -215,7 +215,21 @@
     return data && data.data || null;
   }
 
-  Object.assign(PJ, { OP_START, STAGE_NAME, ORDER, ym, days, addDays, md, ymLabel, addMonths, weeksOfMonth, workdays,
+  /* 발주 라인별 입고 수량 — 구매관리 화면의 배분 규칙(alloc, R-10 · R-12)과 같게 유지할 것.
+     ① 지정된 라인(r.ord) → ② 같은 모델·품번·월 라인에 납기 순 → ③ 남으면 다음 달 라인을 앞당겨 채움 */
+  function orderGot(ORDERS, RECEIPTS) {
+    const got = new Map(), free = new Map(), grp = {}, byId = new Map(ORDERS.map(o => [o.id, o]));
+    const key = (b, pn, m) => b + '|' + (pn || '') + '|' + m, cmp = k => (a, b) => a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : a.id - b.id;
+    ORDERS.forEach(o => { const k = key(o.bom, o.pn, ym(o.due)); (grp[k] = grp[k] || []).push(o); got.set(o.id, 0); });
+    Object.values(grp).forEach(g => g.sort(cmp('due')));
+    const put = (r, o) => { const n = Math.min(o.qty - got.get(o.id), free.get(r.id)); if (n > 0) { got.set(o.id, got.get(o.id) + n); free.set(r.id, free.get(r.id) - n); } };
+    const recs = RECEIPTS.slice().sort(cmp('date'));
+    RECEIPTS.forEach(r => { free.set(r.id, Number(r.qty) || 0); const o = r.ord == null ? null : byId.get(r.ord); if (o && o.bom === r.bom && String(o.pn || '') === String(r.pn || '')) put(r, o); });
+    [0, 1].forEach(step => recs.forEach(r => (grp[key(r.bom, r.pn, addMonths(ym(r.date), step))] || []).forEach(o => put(r, o))));
+    return got;
+  }
+
+  Object.assign(PJ, { orderGot, OP_START, STAGE_NAME, ORDER, ym, days, addDays, md, ymLabel, addMonths, weeksOfMonth, workdays,
     normal, stage, locOf, isLate, actIn, planIn, current, unitLabel, compact, summarize, diff, reconcile, vendorCode, loadLatest, loadPurchase,
     closeDateOf, CLOSE_KEYS, closeStats, loadClosings, loadClosing });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

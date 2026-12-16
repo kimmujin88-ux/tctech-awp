@@ -33,8 +33,6 @@
   .pipe small{font-size:10.5px;color:var(--steel);line-height:1.3}
   .pipe.go b{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--signal);text-decoration-thickness:2px;cursor:pointer}
 
-  .cols{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:14px;align-items:start}
-
   /* ② 모델 × 공정 달성률 히트맵 (한 색 · 진할수록 높음) */
   table.hm td.h{text-align:center;font-family:var(--font-n);font-size:12px;padding:5px 6px;min-width:92px;cursor:default}
   table.hm td.h small{display:block;font-size:10.5px;opacity:.8}
@@ -69,7 +67,7 @@
   .wkb .d{border-right:1px solid var(--rule);min-width:0;background:var(--card)}
   .wkb .d.off{background:repeating-linear-gradient(135deg,#F2F0EA 0 6px,#EAE7DF 6px 12px)}
   .wkb .d.today{box-shadow:inset 0 4px 0 var(--signal)}
-  .wkb .dh{display:flex;justify-content:space-between;align-items:baseline;padding:8px 10px 2px;font-weight:800}
+  .wkb .dh{white-space:nowrap;display:flex;justify-content:space-between;align-items:baseline;padding:8px 10px 2px;font-weight:800}
   .wkb .dh small{font-family:var(--font-n);font-weight:400;color:var(--steel);font-size:11px}
   .wkb .dt{padding:0 10px 6px;font-family:var(--font-n);font-size:22px;font-weight:700;border-bottom:1px solid var(--rule2)}
   .wkb .dt small{font-size:11px;font-weight:400;color:var(--steel);margin-left:2px}
@@ -79,7 +77,41 @@
   .wkb .none{padding:6px 10px;color:#A3A6A9;font-size:11.5px}
   .go{color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 
-  @media (max-width:1200px){.flow{grid-template-columns:1fr 1fr}.pipe{display:none}.cols{grid-template-columns:1fr}.mult{grid-template-columns:1fr}.wkb{grid-template-columns:repeat(4,1fr)}}
+  /* 한 페이지 배치 — 폭 · 높이를 화면에 맞춰 채운다 (화면이 낮으면 내용 높이만큼만 스크롤) */
+  .st .foot{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:auto;padding-top:8px}
+  .st .foot .sub{margin:0;white-space:nowrap}.st .foot .flags{margin:0 0 0 auto;padding:0}
+  .chart{position:relative;height:170px}.chart svg{position:absolute;inset:0;display:block}
+  @media (min-width:1201px){
+    .page{max-width:none;min-height:100vh;padding:12px 18px 14px;display:flex;flex-direction:column;gap:10px}
+    .page>.bar{margin:0;padding-bottom:7px}.page>.warnline{margin:0}
+    .flow{margin:0;grid-template-columns:1fr 84px 1fr 84px 1fr 84px 1fr 84px 1fr}
+    .board{flex:1;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:minmax(min-content,1.2fr) minmax(min-content,1fr);gap:10px}
+    .board>.card{margin:0;padding:10px 14px 12px;display:flex;flex-direction:column;min-width:0}
+    .board>.card>h2{margin-bottom:8px}
+    .board .scroll{flex:1;max-height:none;overflow:visible;display:flex}
+    table.hm{height:100%}
+    table.hm td.h{min-width:0;padding:3px 4px}table.hm td.h small{display:inline;margin-left:7px}
+    ol.todo{flex:1;display:flex;flex-direction:column}ol.todo li{flex:1;max-height:88px;padding:3px 2px}
+    .mult{flex:1}.mult>div{display:flex;flex-direction:column;min-width:0}.chart{flex:1;height:auto;min-height:170px}
+    .wkb{flex:1;grid-template-columns:var(--wk,repeat(7,minmax(0,1fr)))}
+    .wkb .it{padding:2px 10px}.wkb .none{white-space:nowrap}
+  }
+  @media (min-width:1201px) and (min-height:980px){table.t.hm{font-size:13px}table.hm td.h{font-size:13.5px}table.hm td.h small{font-size:12px}ol.todo li span{font-size:13.5px}ol.todo li span small{font-size:12px}.wkb .it{font-size:12.5px;padding:3px 10px}.st .sub{font-size:12.5px}}
+  @media (min-width:1201px) and (max-height:885px){
+    .page{padding:8px 14px 8px;gap:8px}.page>.bar{padding-bottom:4px}.st{padding:6px 12px 8px}.st .big{font-size:25px;margin-top:5px}.st .rate{margin-top:6px}.st .foot{padding-top:5px}
+    .board{gap:8px}.board>.card{padding:7px 12px 8px}.board>.card>h2{margin-bottom:5px}
+    table.t.hm th{padding:3px 6px;line-height:1.3}table.t.hm td{padding:2px 7px}table.hm td.h{padding:2px 3px}
+    ol.todo li span{line-height:1.3}.chart{min-height:130px}.wkb .dh{padding-top:5px}.wkb .dt{font-size:19px;padding-bottom:3px}.wkb .it{padding:1px 8px;font-size:11px}
+  }
+  @media (min-width:1201px) and (max-width:1560px){
+    .board{grid-template-columns:minmax(700px,1.22fr) minmax(0,1fr)}.flow{grid-template-columns:1fr 70px 1fr 70px 1fr 70px 1fr 70px 1fr}
+    table.t.hm th,table.t.hm td{padding-left:5px;padding-right:5px}table.hm td.h small{margin-left:5px}
+    .wkb .dh{padding-left:7px;padding-right:6px}.wkb .dh small{font-size:10px}.wkb .dt{padding-left:7px;padding-right:2px;font-size:17px;white-space:nowrap}.wkb .dt .sg{font-size:10.5px;padding:0 3px;margin-left:2px;vertical-align:2px}.wkb .it,.wkb .none{padding-left:7px;padding-right:6px}
+  }
+  @media (max-width:1200px){table.hm td.h{min-width:0}table.t.hm th,table.t.hm td{padding-left:5px;padding-right:5px}.page{max-width:none}.flow{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.pipe{display:none}.st{padding:10px}.st .big{font-size:24px}.st .foot .sub{white-space:normal}
+    .board{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:12px}.board>.card{margin:0;min-width:0}.board>.card:nth-child(n+3){grid-column:1/-1}}
+  @media (max-width:950px){.flow{grid-template-columns:1fr 1fr}.board{grid-template-columns:minmax(0,1fr)}.mult{grid-template-columns:1fr}.wkb{grid-template-columns:repeat(4,1fr)}}
+  @media (max-width:600px){.flow{grid-template-columns:1fr}.wkb{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -87,7 +119,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="js/common.js"></script>
-<script src="js/pj-core.js"></script>
+<script src="js/pj-core.js?v=1216"></script>
 <script>
 (async function () {
   'use strict';
@@ -131,7 +163,7 @@
     const { ORDERS = [], RECEIPTS = [] } = purchase;
     const inM = RECEIPTS.filter(r => PJ.ym(r.date) === M);
     const amt = inM.reduce((a, r) => a + (Number(r.ap) || 0), 0), qty = inM.reduce((a, r) => a + (Number(r.qty) || 0), 0);
-    const got = new Map(); RECEIPTS.forEach(r => { if (r.ord != null) got.set(r.ord, (got.get(r.ord) || 0) + (Number(r.qty) || 0)); });
+    const got = PJ.orderGot(ORDERS, RECEIPTS);   // 구매관리와 같은 배분 규칙
     let late = 0, lateQty = 0, open = 0, openQty = 0;
     ORDERS.filter(o => o.st !== '취소').forEach(o => { const rem = (Number(o.qty) || 0) - (got.get(o.id) || 0); if (rem <= 0) return; open++; openQty += rem; if (o.due && o.due < TODAY) { late++; lateQty += rem; } });
     return { amt, qty, late, lateQty, open, openQty, n: inM.length };
@@ -160,7 +192,7 @@
     '<div class="st" style="--c:' + c + '"><div class="hd"><i>' + code + '</i>' + name + '<span>' + MN + '</span></div>' +
     '<div class="big">' + a + '<small>' + unit + '</small></div>' +
     (p != null ? '<div class="rate"><div class="tr"><i style="width:' + Math.min(100, pct(a, p)) + '%"></i></div><b>' + pct(a, p).toFixed(1) + '%</b></div>' : '') +
-    '<div class="sub">' + sub + '</div><div class="flags">' + flags + '</div></div>';
+    '<div class="foot"><div class="sub">' + sub + '</div><div class="flags">' + flags + '</div></div></div>';
   const pipe = (n, label, go, chip) => '<div class="pipe' + (go ? ' go' : '') + '"' + (go ? ' data-go="' + go + '" data-chip="' + (chip || '') + '"' : '') + '><b>' + (n == null ? '' : nf(n)) + '</b><div class="ar"></div><small>' + label + '</small></div>';
   html += '<div class="flow">' +
     station('01', '절단품 입고', COL.buy, B ? nf(Math.round(B.amt / 1e4)) : '—', null, '만원', B ? '<b>' + nf(B.qty) + '</b>세트 · <b>' + B.n + '</b>건 입고' : '구매 원장을 불러오지 못했습니다', B ? flag(B.late, '납기 지남', 'buy/buy') : '') +
@@ -171,7 +203,7 @@
     pipe(T.pw, '도장 대기<br>(대)', 'prod/paint', 'wait') +
     station('04', '도장', COL.dj, nf(T.djA), T.djP, ' / ' + nf(T.djP) + '대', '정산 <b>' + nf(T.st) + '</b>대', flag(T.lateDj, '지연', 'prod/paint', 'late')) +
     pipe(T.pk, '패킹완료<br>재고(대)', 'ship/ship', 'packed') +
-    station('05', '출하', COL.sh, nf(T.shA), T.shP, ' / ' + nf(T.shP) + '대', '대수 과부족 <b class="' + (T.net < 0 ? 'k-late' : 'k-ok') + '">' + (T.net > 0 ? '+' : '') + T.net + '</b> <span title="먼저 나간 호기 − 계획일 지난 미출하">(먼저 나간 − 밀린)</span>', flag(T.long, '60일+ 미출하', 'ship/ship', 'long') + flag(T.hold, '홀딩', 'ship/ship', 'hold', 'hold')) +
+    station('05', '출하', COL.sh, nf(T.shA), T.shP, ' / ' + nf(T.shP) + '대', '<span title="먼저 나간 호기 − 계획일 지난 미출하">대수 과부족</span> <b class="' + (T.net < 0 ? 'k-late' : 'k-ok') + '">' + (T.net > 0 ? '+' : '') + T.net + '</b>', flag(T.long, '60일+', 'ship/ship', 'long') + flag(T.hold, '홀딩', 'ship/ship', 'hold', 'hold')) +
     '</div>';
 
   /* ---------- ② 모델 × 공정 히트맵 ---------- */
@@ -187,11 +219,10 @@
       '<td class="n' + (net < 0 ? ' k-late' : net > 0 ? ' k-ok' : '') + '">' + (net > 0 ? '+' : '') + net + '</td><td class="n">' + c(u => packed(u) && !shipped(u)) + '</td>';
   };
   const ramp = '<span class="ramp">달성률<span></span>' + RAMP.map((c, i) => '<i style="background:' + c + '" title="' + (i ? RCUT[i - 1] + '%' : '') + (i < 4 ? (i ? '~' : '~') + RCUT[i] + '% 미만' : ' 이상') + '"></i>').join('') + '<span>0 → 100%+</span></span>';
-  html += '<div class="cols"><div class="card"><h2>모델 × 공정 달성률 <small>' + PJ.ymLabel(M) + ' · 실적/계획(대) · 백쉽 · 폐기 제외</small><span class="r">' + ramp + '</span></h2>' +
+  html += '<div class="board"><div class="card"><h2>모델 × 공정 달성률 <small>' + PJ.ymLabel(M) + ' · 실적/계획(대) · 백쉽 · 폐기 제외 · 진할수록 많이 함</small><span class="r">' + ramp + '</span></h2>' +
     '<div class="scroll"><table class="t hm"><thead><tr><th>모델</th><th>이 달 출하<br>남은 계획</th><th>가접</th><th>용접</th><th>도장</th><th>출하</th><th>출하 과부족<br>(대수)</th><th>패킹완료<br>재고</th></tr></thead><tbody>' +
     U.map(x => '<tr><td><b>' + esc(x.s.name) + '</b></td>' + rowOf(x.s.name, x.U) + '</tr>').join('') +
-    '<tr class="sum"><td>합계</td>' + rowOf('합계', all, true) + '</tr></tbody></table></div>' +
-    '<div class="note">칸이 진할수록 계획 대비 많이 함 · 칸에 마우스를 올리면 자세히 · <span class="go" data-go="prod/weld">생산관리</span> · <span class="go" data-go="ship/ship">출하관리</span></div></div>';
+    '<tr class="sum"><td>합계</td>' + rowOf('합계', all, true) + '</tr></tbody></table></div></div>';
 
   /* ---------- ③ 확인할 일 ---------- */
   const todo = [
@@ -206,14 +237,13 @@
   const urgent = todo.filter(t => t[5]).reduce((a, t) => a + t[0], 0);
   html += '<div class="card"><h2>확인할 일 ' + (urgent ? '<span class="tot">' + urgent + '</span>' : '') + '<small>누르면 그 목록으로 이동</small></h2><ol class="todo">' +
     (todo.length ? todo.map(t => '<li data-go="' + t[3] + '" data-chip="' + t[4] + '"><span>' + t[1] + '<small>' + t[2] + '</small></span><b class="' + (t[5] ? '' : 'mild') + '">' + nf(t[0]) + '</b></li>').join('') : '<li><span>없음</span></li>') +
-    '</ol></div></div>';
+    '</ol></div>';
 
   /* ---------- ④ 월별 추이 (공정별 작은 그래프) ---------- */
-  html += '<div class="card"><h2>월별 실적 추이 <small>지난달 = 월 마감 판 · ' + MN + ' = ' + PJ.md(BASE) + '까지 (옅은 막대) · 막대를 누르면 그 달 화면</small></h2><div class="mult" id="mult"></div></div>';
+  html += '<div class="card"><h2>월별 실적 추이 <small>' + MN + ' = ' + PJ.md(BASE) + '까지 (옅은 막대) · 누르면 그 달 화면</small></h2><div class="mult" id="mult"></div></div>';
 
   /* ---------- ⑤ 이번 주 출하 ---------- */
-  html += '<div class="card"><h2 id="wkh">이번 주 출하 계획</h2><div class="wkb" id="week"></div>' +
-    '<div class="note">계획 = 출하(계획) 날짜 기준 대수 · 실적은 공정현황 기준일(' + PJ.md(BASE) + ')까지. 호기 순서와 관계없이 대수로 맞춥니다. · <span class="go" data-go="ship/ship">출하관리</span></div></div>';
+  html += '<div class="card"><h2 id="wkh">이번 주 출하 계획</h2><div class="wkb" id="week"></div></div></div>';
   page.innerHTML = html;
 
   (function mult() {
@@ -223,40 +253,48 @@
     const data = months.map(m => { const st = m === M ? live : (CLOSE.find(c => c.month === m) || {}).stats; return { m, yj: sum(st, 'yj'), dj: sum(st, 'dj'), sh: sum(st, 'sh'), live: m === M }; });
     const max = Math.max(10, ...data.flatMap(d => [d.yj || 0, d.dj || 0, d.sh || 0]));   // 세 그래프 같은 눈금 — 서로 비교되게
     const step = max > 400 ? 200 : max > 200 ? 100 : 50;
-    const W = 420, Hh = 170, L = 30, R = 4, Tp = 14, Bt = 20, cw = (W - L - R) / data.length, bw = Math.max(6, Math.min(20, cw * .62));
+    let W = 420, Hh = 170; const L = 30, R = 4, Tp = 16, Bt = 20; let cw, bw;
     const y = v => Tp + (Hh - Tp - Bt) * (1 - v / max);
-    const panel = (k, label) => {
+    const draw = (k, label) => {
+      cw = (W - L - R) / data.length; bw = Math.max(6, Math.min(34, cw * .62));
       const vals = data.filter(d => d[k] != null && !d.live), avg = vals.length ? Math.round(vals.reduce((a, d) => a + d[k], 0) / vals.length) : 0;
       const top = vals.reduce((b, d) => !b || d[k] > b[k] ? d : b, null), last = vals[vals.length - 1];
-      let s = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" width="100%" role="img" aria-label="월별 ' + label + ' 실적">';
-      for (let v = 0; v <= max; v += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + (v ? '#E7E4DC' : '#2B3036') + '"/><text x="' + (L - 5) + '" y="' + (y(v) + 3.5) + '" font-size="9.5" text-anchor="end" fill="#8A8E93">' + v + '</text>';
-      if (avg) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(avg) + '" y2="' + y(avg) + '" stroke="#15181C" stroke-dasharray="3 3" stroke-width="1"/><text x="' + (L + 3) + '" y="' + (y(avg) - 4) + '" font-size="9" fill="#15181C">평균 ' + avg + '</text>';
+      let s = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" width="' + W + '" height="' + Hh + '" role="img" aria-label="월별 ' + label + ' 실적">';
+      for (let v = 0; v <= max; v += step) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="' + (v ? '#E7E4DC' : '#2B3036') + '"/><text x="' + (L - 5) + '" y="' + (y(v) + 3.5) + '" font-size="10.5" text-anchor="end" fill="#8A8E93">' + v + '</text>';
+      if (avg) s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(avg) + '" y2="' + y(avg) + '" stroke="#15181C" stroke-dasharray="3 3" stroke-width="1"/>';
       data.forEach((d, i) => {
         const v = d[k], cx = L + i * cw + cw / 2;
         s += '<g data-go="' + (k === 'sh' ? 'ship/ship' : k === 'dj' ? 'prod/paint' : 'prod/weld') + '" data-m="' + d.m + '" class="hit"><title>' + PJ.ymLabel(d.m) + ' ' + label + ' ' + (v == null ? '마감 판 없음' : v + '대' + (d.live ? ' (진행 중)' : '')) + '</title>' +
           '<rect x="' + (L + i * cw) + '" y="' + Tp + '" width="' + cw + '" height="' + (Hh - Tp) + '" fill="transparent"/>';
         if (v != null && v > 0) { const r = Math.min(3, bw / 2), x = cx - bw / 2, yy = y(v), h = y(0) - yy;
           s += '<path class="bar" d="M' + x + ',' + y(0) + 'V' + (yy + r) + 'Q' + x + ',' + yy + ' ' + (x + r) + ',' + yy + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + yy + ' ' + (x + bw) + ',' + (yy + r) + 'V' + y(0) + 'Z" fill="' + COL[k] + '"' + (d.live ? ' fill-opacity=".38" stroke="' + COL[k] + '" stroke-dasharray="2 2"' : '') + '/>';
-          if (d === top || d === last || d.live) s += '<text x="' + cx + '" y="' + (yy - 3) + '" font-size="9.5" font-weight="700" text-anchor="middle" fill="#15181C">' + v + '</text>'; }
-        s += '<text x="' + cx + '" y="' + (Hh - 6) + '" font-size="9.5" text-anchor="middle" fill="' + (v == null ? '#B9B4A8' : '#3A3F45') + '">' + (+d.m.slice(5)) + '</text></g>';
+          if (d === top || d === last || d.live) s += '<text x="' + cx + '" y="' + (yy - 3) + '" font-size="10.5" font-weight="700" text-anchor="middle" fill="#15181C">' + v + '</text>'; }
+        s += '<text x="' + cx + '" y="' + (Hh - 6) + '" font-size="10.5" text-anchor="middle" fill="' + (v == null ? '#B9B4A8' : '#3A3F45') + '">' + (+d.m.slice(5)) + '</text></g>';
       });
-      return '<div><h3><i style="background:' + COL[k] + '"></i>' + label + '<small>' + (d => d ? '최고 ' + d[k] + ' (' + (+d.m.slice(5)) + '월)' : '')(top) + '</small></h3>' + s + '</svg></div>';
+      return { svg: s + '</svg>', avg };
     };
-    $('mult').innerHTML = panel('yj', '용접') + panel('dj', '도장') + panel('sh', '출하');
+    const KS = [['yj', '용접'], ['dj', '도장'], ['sh', '출하']];
+    $('mult').innerHTML = KS.map(([k, label]) => '<div><h3><i style="background:' + COL[k] + '"></i>' + label + '<small></small></h3><div class="chart"></div></div>').join('');
+    const paint = () => [...$('mult').children].forEach((el, i) => {
+      const box = el.querySelector('.chart'); W = Math.max(200, box.clientWidth); Hh = Math.max(120, box.clientHeight);
+      const r = draw(...KS[i]); box.innerHTML = r.svg; el.querySelector('small').textContent = r.avg ? '평균 ' + r.avg : '';
+    });
+    paint(); new ResizeObserver(paint).observe($('mult'));
   })();
 
   (function week() {
     const mon = PJ.addDays(TODAY, -((new Date(Date.parse(TODAY + 'T00:00:00Z')).getUTCDay() + 6) % 7));
     const D = [0, 1, 2, 3, 4, 5, 6].map(i => PJ.addDays(mon, i)), DOW = '월화수목금토일', HS = new Set(H);
-    let tp = 0;
+    let tp = 0; const wd = [];
     $('week').innerHTML = D.map((d, i) => {
       const rows = U.map(x => ({ n: x.s.name, p: cnt(x.U, u => shipD(u) === d), a: cnt(x.U, u => (g(u, 'sh', 'a') || {}).d === d) })).filter(r => r.p || r.a);
       const dp = rows.reduce((s, r) => s + r.p, 0), da = rows.reduce((s, r) => s + r.a, 0); tp += dp;
-      const off = i >= 5 || HS.has(d), past = d <= BASE;
+      const off = i >= 5 || HS.has(d), past = d <= BASE; wd.push(off && !rows.length ? 'minmax(0,.55fr)' : 'minmax(0,1fr)');
       return '<div class="d' + (off ? ' off' : '') + (d === TODAY ? ' today' : '') + '"><div class="dh">' + DOW[i] + (d === TODAY ? ' · 오늘' : HS.has(d) ? ' · 휴일' : '') + '<small>' + PJ.md(d) + '</small></div>' +
         '<div class="dt">' + dp + '<small>대</small>' + (past && dp ? '<span class="sg ' + (da >= dp ? 'ok' : 'wip') + '">실적 ' + da + '</span>' : '') + '</div>' +
-        (rows.length ? rows.map(r => '<div class="it"><span>' + esc(r.n) + '</span><span>' + r.p + (past && r.p ? ' / ' + r.a : '') + '</span></div>').join('') : '<div class="none">출하 없음</div>') + '</div>';
+        (rows.length ? rows.map(r => '<div class="it"><span>' + esc(r.n) + '</span><span>' + r.p + (past && r.p ? '/' + r.a : '') + '</span></div>').join('') : '<div class="none">없음</div>') + '</div>';
     }).join('');
+    $('week').style.setProperty('--wk', wd.join(' '));
     $('wkh').innerHTML = '이번 주 출하 계획 <small>' + PJ.md(D[0]) + ' ~ ' + PJ.md(D[6]) + ' · 계획 <b class="num">' + tp + '</b>대 · 지난 날짜는 계획 / 실적</small>';
   })();
 

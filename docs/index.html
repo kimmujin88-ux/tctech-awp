@@ -72,10 +72,10 @@
   .ph .code{font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--signal);background:var(--ink);padding:3px 8px;justify-self:center}
 
   @media (max-width:900px){
-    #app{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+    #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
     .side{flex-direction:row;flex-wrap:wrap}
     .brand{border:0;padding:10px 14px}.brand .for{display:none}
-    nav.menu{order:3;flex-basis:100%;display:flex;overflow-x:auto;padding:0}
+    nav.menu{order:3;flex-basis:100%;min-width:0;display:flex;overflow-x:auto;padding:0}
     .grp{margin:0;display:flex}.grp .gh{display:none}
     .menu button{white-space:nowrap;padding:8px 12px;border-left:0;border-bottom:3px solid transparent}
     .menu button[aria-current="page"]{border-bottom-color:var(--signal)}
