@@ -79,6 +79,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const me = await TCA.currentAdmin();
   if (!me || me.denied) { if (window.top === window) location.replace('index.html'); else $('page').innerHTML = '<div class="empty">로그인이 필요합니다. 새로고침하세요.</div>'; return; }
+  if (me.viewer) { $('page').innerHTML = '<div class="empty">조회 전용 계정은 자료를 올릴 수 없습니다.</div>'; return; }
 
   let draft = null;   // {file, b64, parsed, summary}
   const STG = ['in', 'ga', 'yj', 'dj', 'pk', 'sh'];

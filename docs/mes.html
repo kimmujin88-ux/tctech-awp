@@ -379,6 +379,7 @@ let BASE;
 try{ const {data,error}=await TCA.sb.from('app_docs').select('data').eq('id','mes.base').maybeSingle(); if(error)throw error; BASE=data&&data.data; if(!BASE)throw new Error('기준 자료(mes.base)가 없습니다'); }
 catch(e){ _boot.className='boot err'; _boot.textContent='불러오기 실패: '+(e.message||e); return; }
 _boot.remove(); document.getElementById('app').hidden=false;
+if(TCA.readOnly){ const dm=document.querySelector('details.dm'); if(dm) dm.hidden=true; }   /* 조회 계정 — MES 연동 설정 · 계획 입력 숨김 */
 const ACT='#2A5DB0';
 /* ══════════ 기준 정보 ══════════ */
 const MODELS=(BASE.models||[]).map(m=>Object.assign({},m,{c:'var(--ink)',cc:ACT}));

@@ -134,12 +134,12 @@
                                            { id: 'pack', name: '포장', page: 'process.html?v=pack' }] },
     { id: 'ship',  code: '03', name: '출하관리', subs: [{ id: 'ship', name: '출하 현황', page: 'process.html?v=ship' }] },
     { id: 'close', code: '04', name: '업체 마감', subs: [{ id: 'close', name: '업체별 월 마감', page: 'close.html' }] },
-    { id: 'set',   code: '05', name: '설정',     subs: [{ id: 'upload', name: '자료 올리기', page: 'upload.html' }, { id: 'account', name: '계정 · 비밀번호', stage: 6 }] }
+    { id: 'set',   code: '05', name: '설정',     subs: [{ id: 'upload', name: '자료 올리기', page: 'upload.html', admin: true }, { id: 'account', name: '계정 · 비밀번호', stage: 6 }] }
   ];
   const SUB = {}; GROUPS.forEach(g => g.subs.forEach(s => { s.group = g.id; SUB[s.id] = s; }));
   const $ = id => document.getElementById(id);
   const frames = {};
-  let current = null;
+  let current = null, RO = false;   // RO = 조회 계정 — 관리자 전용 메뉴를 숨긴다
 
   /* 아이디 로그인 — Supabase 는 이메일로 계정을 구분하므로 아이디 뒤에 고정 주소를 붙인다 (pmteam → pmteam@tctech-awp.local) */
   const ID_DOMAIN = '@tctech-awp.local';
@@ -150,7 +150,7 @@
 
   function buildMenu() {
     $('menu').innerHTML = GROUPS.map(g => '<div class="grp"><div class="gh"><i>' + g.code + '</i>' + g.name + '</div>' +
-      g.subs.map(s => '<button type="button" data-s="' + s.id + '"' + (s.page ? '' : ' class="later"') + '>' + s.name +
+      g.subs.filter(s => !(RO && s.admin)).map(s => '<button type="button" data-s="' + s.id + '"' + (s.page ? '' : ' class="later"') + '>' + s.name +
         (s.page ? '' : '<span class="tag">' + (s.tag || s.stage + '단계') + '</span>') + '</button>').join('') + '</div>').join('');
   }
   $('menu').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) openSheet(b.dataset.s); });
@@ -165,7 +165,7 @@
     return g;
   }
   function openSheet(id, opt) {
-    const s = SUB[id] || SUB.dash, key = s.frame || s.id;
+    const s = (SUB[id] && !(RO && SUB[id].admin) ? SUB[id] : SUB.dash), key = s.frame || s.id;
     markSheet(s);
     const body = $('body');
     Object.values(frames).forEach(f => f.hidden = true);
@@ -208,7 +208,8 @@
       await sb.auth.signOut();
       show('login'); $('lgErr').textContent = '관리자 권한이 없는 계정입니다. 관리자에게 권한을 요청하세요.'; return;
     }
-    $('who').innerHTML = '<b>' + (me.profile.name || toId(me.user.email)).replace(/[<>&]/g, '') + '</b> · 관리자';
+    $('who').innerHTML = '<b>' + (me.profile.name || toId(me.user.email)).replace(/[<>&]/g, '') + '</b> · ' + (me.viewer ? '조회 전용' : '관리자');
+    RO = !!me.viewer;
     show('app'); buildMenu(); openSheet((location.hash.split('/')[1]) || localStorage.getItem('tca-sheet') || 'dash'); lastUpload();
   }
 
@@ -225,7 +226,7 @@
   $('logout').addEventListener('click', async () => {
     if (dirtyFrames() && !confirm('아직 저장되지 않은 변경이 있습니다. 그래도 로그아웃할까요?')) return;
     await sb.auth.signOut();
-    Object.keys(frames).forEach(k => { frames[k].remove(); delete frames[k]; });
+    Object.keys(frames).forEach(k => { frames[k].remove(); delete frames[k]; }); RO = false; document.documentElement.classList.remove('ro');
     show('login');
   });
 

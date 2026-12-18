@@ -9,14 +9,19 @@
     auth: { persistSession: true, autoRefreshToken: true, storageKey: 'tctech-awp-auth' }
   });
 
-  /* 로그인 + 관리자 확인. 통과하면 {user, profile} — 아니면 null */
+  /* 로그인 + 권한 확인. 관리자 = {user, profile} · 조회 계정 = {user, profile, viewer:true} (TCA.readOnly = true)
+     권한 없음 = {denied:true} · 로그인 안 함 = null. 저장 · 올리기는 DB(RLS · save_doc)가 관리자만 허용한다 */
   async function currentAdmin() {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return null;
     const { data: profile, error } = await sb.from('profiles').select('name,role').eq('id', session.user.id).maybeSingle();
+    if (!error && profile && profile.role === 'viewer') {
+      window.TCA.readOnly = true; document.documentElement.classList.add('ro');
+      return { user: session.user, profile, viewer: true };
+    }
     if (error || !profile || profile.role !== 'admin') return { user: session.user, profile: profile || null, denied: true };
     return { user: session.user, profile };
   }
 
-  window.TCA = { sb, currentAdmin, url: SUPABASE_URL };
+  window.TCA = { sb, currentAdmin, url: SUPABASE_URL, readOnly: false };
 })();

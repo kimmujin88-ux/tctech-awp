@@ -5348,6 +5348,7 @@ var ERP_STATE = {
       if(error) throw error;
       if(data&&data.data){ const st=data.data; await attachBlobs(st); restore(st); revision=data.revision||0; }
       else revision=0;
+      if(window.TCA&&TCA.readOnly){ status('조회 전용 · 고쳐도 저장되지 않습니다','error'); document.querySelectorAll('#offlineImportJSON').forEach(b=>b.remove()); } else
       status(revision?'온라인 저장 · 버전 '+revision:'온라인 · 저장된 원장 없음 — ‘백업 가져오기’로 옮기세요', revision?'ok':'error');
     }catch(error){
       memoryOnly=true;
@@ -5360,6 +5361,7 @@ var ERP_STATE = {
   }
   function queueSave(){if(!ready||conflict)return;clearTimeout(timer);timer=setTimeout(save,350);}
   async function save(){
+    if(window.TCA&&TCA.readOnly)return;   // 조회 전용 계정 — 저장하지 않음
     if(!ready||saving||conflict)return;
     const text=JSON.stringify(capture());if(text===savedJSON)return;
     if(new TextEncoder().encode(text).byteLength>MAX_BYTES){status('자료가 16MB를 넘었습니다 · ‘자료 백업’으로 보관하세요','error');return;}
@@ -5434,11 +5436,11 @@ var ERP_STATE = {
   }
   paint=function(){basePaint();queueSave();};
   window.persistERPState=queueSave;window.captureAppState=()=>clone(capture());window.saveAppNow=save;
-  window.appStorageStatus=()=>({ready,revision,saving,conflict,memoryOnly,fileMode:FILE_MODE,dirty:ready&&JSON.stringify(capture())!==savedJSON});
+  window.appStorageStatus=()=>({ready,revision,saving,conflict,memoryOnly,fileMode:FILE_MODE,dirty:!(window.TCA&&TCA.readOnly)&&ready&&JSON.stringify(capture())!==savedJSON});
   window.offlineImportState=importState;window.offlineDownloadHTML=htmlBackup;window.offlineDownloadJSON=jsonBackup;
   document.addEventListener('erp-state-changed',queueSave);
   document.addEventListener('change',()=>setTimeout(queueSave,0));
-  window.addEventListener('beforeunload',e=>{if(ready&&(saving||JSON.stringify(capture())!==savedJSON)){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('beforeunload',e=>{if(!(window.TCA&&TCA.readOnly)&&ready&&(saving||JSON.stringify(capture())!==savedJSON)){e.preventDefault();e.returnValue='';}});
   /* 자료 포함 저장본의 offline-config 는 문서 끝에 있으므로 파싱이 끝난 뒤 기동한다 */
   const start=()=>{readConfig();mount();load();};
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});
