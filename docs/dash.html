@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>대시보드 — TC TECH 고소차 프레임 통합 관리 시스템</title>
-<link rel="stylesheet" href="css/app.css?v=1216b">
+<link rel="stylesheet" href="css/app.css?v=1224">
 <style>
   .warnline{background:#FCEFD2;color:#6B3D00;border-left:4px solid var(--signal);padding:8px 12px;margin:-4px 0 14px;font-size:12.5px}
 
@@ -200,9 +200,9 @@
     pipe(B ? B.open : null, '입고 대기<br>발주(건)', 'buy/buy') +
     station('02', '가접', COL.ga, nf(T.gaA), T.gaP, ' / ' + nf(T.gaP) + '대', '실적 / 계획 (대)', '') +
     pipe(null, '', null) +
-    station('03', '용접', COL.yj, nf(T.yjA), T.yjP, ' / ' + nf(T.yjP) + '대', 'ERP 등록 <b>' + nf(T.erp) + '</b>대', flag(T.lateYj, '지연', 'prod/weld', 'late') + flag(T.erpMiss, 'ERP 미등록', 'prod/weld', 'erp', 'wip')) +
+    station('03', '용접', COL.yj, nf(T.yjA), T.yjP, ' / ' + nf(T.yjP) + '대', 'ERP 등록 <b>' + nf(T.erp) + '</b>대', flag(T.lateYj, '계획일 경과', 'prod/weld', 'late', 'over') + flag(T.erpMiss, 'ERP 미등록', 'prod/weld', 'erp', 'wip')) +
     pipe(T.pw, '도장 대기<br>(대)', 'prod/paint', 'wait') +
-    station('04', '도장', COL.dj, nf(T.djA), T.djP, ' / ' + nf(T.djP) + '대', '정산 <b>' + nf(T.st) + '</b>대', flag(T.lateDj, '지연', 'prod/paint', 'late')) +
+    station('04', '도장', COL.dj, nf(T.djA), T.djP, ' / ' + nf(T.djP) + '대', '정산 <b>' + nf(T.st) + '</b>대', flag(T.lateDj, '계획일 경과', 'prod/paint', 'late', 'over')) +
     pipe(T.pk, '패킹완료<br>재고(대)', 'ship/ship', 'packed') +
     station('05', '출하', COL.sh, nf(T.shA), T.shP, ' / ' + nf(T.shP) + '대', '<span title="먼저 나간 호기 − 계획일 지난 미출하">대수 과부족</span> <b class="' + (T.net < 0 ? 'k-late' : 'k-ok') + '">' + (T.net > 0 ? '+' : '') + T.net + '</b>', flag(T.long, '60일+', 'ship/ship', 'long') + flag(T.hold, '홀딩', 'ship/ship', 'hold', 'hold')) +
     '</div>';
@@ -229,8 +229,8 @@
   const todo = [
     [T.long, '출하일에서 60일 넘게 남은 호기', '대수와 별개로 호기 단위 경고', 'ship/ship', 'long', 1],
     [T.erpMiss, '용접 끝났는데 ERP(용접) 미등록', '이번 달 · 지난달 용접분', 'prod/weld', 'erp', 1],
-    [T.lateYj, '가접 · 용접 지연', '계획일 지남', 'prod/weld', 'late', 1],
-    [T.lateDj, '도장 지연', '계획일 지남', 'prod/paint', 'late', 1],
+    [T.lateYj, '가접 · 용접 계획일 경과', '호기 기준 · 출하 대수와 별개', 'prod/weld', 'late', 0],
+    [T.lateDj, '도장 계획일 경과', '호기 기준 · 출하 대수와 별개', 'prod/paint', 'late', 0],
     [B ? B.late : 0, '납기 지난 절단품 미입고 발주', B ? nf(B.lateQty) + '세트' : '', 'buy/buy', '', 1],
     [T.pw, '용접 끝나고 도장 대기', '흐름 확인용', 'prod/paint', 'wait', 0],
     [T.hold, '홀딩 (미출하)', '흐름 확인용', 'ship/ship', 'hold', 0]

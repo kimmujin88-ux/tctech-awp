@@ -60,6 +60,7 @@ table.t tbody tr:not(.sum):hover td{background:#FFF7DA}
 .sg.plan{color:var(--steel)}
 .sg.hold{background:#ECE8F4;color:var(--hold)}
 .sg.wip{background:#FCEFD2;color:var(--warn)}
+.sg.over{background:#FCEFD2;color:var(--warn);font-weight:700}
 .sg.packed{background:#DDF0E7;color:var(--ok)}
 .sg.ok{background:#DDF0E7;color:var(--ok);font-weight:700}
 .sg.bad{background:#F9E1E2;color:var(--bad);font-weight:700}

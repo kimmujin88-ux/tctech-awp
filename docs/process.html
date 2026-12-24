@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>공정 — TC TECH 고소차 프레임 통합 관리 시스템</title>
-<link rel="stylesheet" href="css/app.css?v=1216b">
+<link rel="stylesheet" href="css/app.css?v=1224">
 </head>
 <body>
 <div class="page" id="page"><div class="empty">불러오는 중…</div></div>
@@ -56,13 +56,13 @@
   const d = x => x && x.d ? PJ.md(x.d) + (x.est ? ' <span class="est" title="엑셀에 날짜가 없어 도장 + 근무일 2일로 추정">추정</span>' : '') : (x && x.t ? '<span class="sg ' + (x.c === 'hold' ? 'hold' : x.c === 'scrap' ? 'bad' : x.c === 'na' ? 'na' : 'wip') + '">' + esc(x.t) + '</span>' : '');
   const g = (u, k, w) => u.st[k] && u.st[k][w];
   function sig(st) {
-    const tail = st.n && st.s !== 'late' ? ' <span class="sg late">지연 ' + st.n + '일</span>' : '';
+    const tail = st.n && st.s !== 'late' ? ' <span class="sg over">계획 +' + st.n + '일</span>' : '';
     return sig0(st) + tail;
   }
   function sig0(st) {
     switch (st.s) {
       case 'done': return '<span class="sg done">완료</span>';
-      case 'late': return '<span class="sg late">지연 ' + st.n + '일</span>';
+      case 'late': return '<span class="sg over">계획 +' + st.n + '일</span>';
       case 'plan': return '<span class="sg plan">예정 ' + PJ.md(st.p) + '</span>';
       case 'hold': return '<span class="sg hold">' + esc(st.t || '홀딩') + '</span>';
       case 'wip': return '<span class="sg wip">' + esc(st.t) + '</span>';
@@ -164,7 +164,7 @@
         st: c(u => u.settle && u.settle.kind === '정산' && u.settle.m === m) };
     });
     const tot = {}; rows.forEach(r => Object.keys(r).forEach(k => { if (k !== 'n') tot[k] = (tot[k] || 0) + r[k]; }));
-    const n = v => '<td class="n">' + (v || 0) + '</td>', L = v => '<td class="n' + (v ? ' k-late' : '') + '">' + (v || 0) + '</td>';
+    const n = v => '<td class="n">' + (v || 0) + '</td>', L = v => '<td class="n' + (v ? ' k-warn' : '') + '">' + (v || 0) + '</td>';
     let head, body;
     if (VIEW === 'ship') {
       head = '<tr><th rowspan="2">모델</th><th colspan="4">출하 (' + PJ.ymLabel(m) + ')</th><th colspan="3">대수 기준 (기준일 ' + PJ.md(BASE) + ')</th><th colspan="2">오래 남은 호기</th><th rowspan="2">패킹완료<br>재고</th><th rowspan="2">홀딩</th></tr>' +
@@ -174,19 +174,19 @@
           '<td class="n' + (net < 0 ? ' k-late' : net > 0 ? ' k-ok' : '') + '">' + (net > 0 ? '+' : '') + net + '</td>' +
           '<td class="n' + (r.l1 ? ' k-warn' : '') + '">' + r.l1 + '</td>' + L(r.l2) + n(r.pk) + n(r.hold); };
     } else if (VIEW === 'weld') {
-      head = '<tr><th rowspan="2">모델</th><th colspan="3">가접 (' + PJ.ymLabel(m) + ')</th><th colspan="3">용접 (' + PJ.ymLabel(m) + ')</th><th colspan="2">지연 (기준일)</th><th rowspan="2">진행 중</th><th rowspan="2">ERP 미등록</th></tr>' +
+      head = '<tr><th rowspan="2">모델</th><th colspan="3">가접 (' + PJ.ymLabel(m) + ')</th><th colspan="3">용접 (' + PJ.ymLabel(m) + ')</th><th colspan="2">계획일 경과 (호기)</th><th rowspan="2">진행 중</th><th rowspan="2">ERP 미등록</th></tr>' +
         '<tr><th>계획</th><th>실적</th><th>달성</th><th>계획</th><th>실적</th><th>달성</th><th>가접</th><th>용접</th></tr>';
       body = r => n(r.gp) + n(r.ga) + '<td class="n">' + pct(r.ga, r.gp) + '</td>' + n(r.yp) + n(r.ya) + '<td class="n">' + pct(r.ya, r.yp) + '</td>' + L(r.lg) + L(r.ly) + n(r.wip) + '<td class="n' + (r.erp ? ' k-warn' : '') + '">' + r.erp + '</td>';
     } else if (VIEW === 'pack') {
-      head = '<tr><th rowspan="2">모델</th><th colspan="4">포장 (' + PJ.ymLabel(m) + ')</th><th rowspan="2">지연 (기준일)</th><th rowspan="2">포장 대기<br>(도장 완료)</th><th colspan="2">포장 완료 · 미출하</th><th rowspan="2">홀딩</th></tr>' +
+      head = '<tr><th rowspan="2">모델</th><th colspan="4">포장 (' + PJ.ymLabel(m) + ')</th><th rowspan="2">계획일 경과<br>(호기)</th><th rowspan="2">포장 대기<br>(도장 완료)</th><th colspan="2">포장 완료 · 미출하</th><th rowspan="2">홀딩</th></tr>' +
         '<tr><th>계획</th><th>실적</th><th>달성</th><th>실적 중 추정</th><th>대수</th><th>30일 이상</th></tr>';
       body = r => n(r.pp) + n(r.pa) + '<td class="n">' + pct(r.pa, r.pp) + '</td>' + n(r.pe) + L(r.lp) + n(r.pw) + n(r.ps) + '<td class="n' + (r.p30 ? ' k-warn' : '') + '">' + r.p30 + '</td>' + n(r.hold);
     } else {
-      head = '<tr><th rowspan="2">모델</th><th colspan="3">도장 (' + PJ.ymLabel(m) + ')</th><th rowspan="2">지연 (기준일)</th><th rowspan="2">도장 대기</th><th rowspan="2">진행 중</th><th colspan="2">정산 대조</th></tr>' +
+      head = '<tr><th rowspan="2">모델</th><th colspan="3">도장 (' + PJ.ymLabel(m) + ')</th><th rowspan="2">계획일 경과<br>(호기)</th><th rowspan="2">도장 대기</th><th rowspan="2">진행 중</th><th colspan="2">정산 대조</th></tr>' +
         '<tr><th>계획</th><th>실적</th><th>달성</th><th>' + (+m.slice(5)) + '월정산</th><th>실적−정산</th></tr>';
       body = r => n(r.dp) + n(r.da) + '<td class="n">' + pct(r.da, r.dp) + '</td>' + L(r.ld) + n(r.wait) + n(r.wip) + n(r.st) + '<td class="n' + (r.da - r.st ? ' k-warn' : '') + '">' + ((r.da - r.st) > 0 ? '+' : '') + (r.da - r.st) + '</td>';
     }
-    $('secSum').innerHTML = '<h2>모델별 요약 <small>백쉽 · 폐기 제외 · 지연은 홀딩 제외 · 실적은 엑셀에 적힌 날짜 기준</small></h2>' +
+    $('secSum').innerHTML = '<h2>모델별 요약 <small>백쉽 · 폐기 제외 · 계획일 경과는 홀딩 제외 · 실적은 엑셀에 적힌 날짜 기준</small></h2>' +
       (VIEW === 'ship' ? '<div class="note" style="margin:-4px 0 6px">호기 순서대로 나가지 않으므로 대수로 봅니다 — 과부족 = 먼저 나간 호기 − 계획일 지난 미출하 (− 면 그만큼 계획보다 덜 나감). 호기 단위로는 출하일에서 ' + LONG1 + '일 넘게 남은 것만 경고합니다.</div>' : VIEW === 'pack' ? '<div class="note" style="margin:-4px 0 6px">엑셀 포장(실적) 칸에 날짜가 있으면 그 날짜를 씁니다. 날짜가 없으면 <b>도장 완료 + 근무일 2일(D+2)</b>로 추정하고 「추정」으로 표시합니다 (토 · 일 · 휴일 제외). 정확한 포장 실적은 2027년부터 입력 예정이라, 2026년 숫자는 참고용입니다.</div>' : '') + '<div class="scroll"><table class="t"><thead>' + head + '</thead><tbody>' +
       rows.map(r => '<tr><td><b>' + esc(r.n) + '</b></td>' + body(r) + '</tr>').join('') +
       (rows.length > 1 ? '<tr class="sum"><td>합계</td>' + body(tot) + '</tr>' : '') + '</tbody></table></div>';
@@ -312,19 +312,19 @@
       ['back', '백쉽품', x => x.u.back]]
     : VIEW === 'weld' ? [
       ['month', '이 달 계획 · 실적', x => ['ga', 'yj'].some(k => PJ.planIn(x.u, k, ui.m) || PJ.actIn(x.u, k, ui.m))],
-      ['late', '지연', x => ['ga', 'yj'].some(k => PJ.isLate(PJ.stage(x.u, k, BASE)))],
+      ['late', '계획일 경과', x => ['ga', 'yj'].some(k => PJ.isLate(PJ.stage(x.u, k, BASE)))],
       ['wip', '진행 중', x => ['ga', 'yj'].some(k => ['wip', 'fix'].includes(PJ.stage(x.u, k, BASE).s))],
       ['erp', 'ERP 미등록', x => yjErpMissing(x.u, ui.m)]]
     : VIEW === 'pack' ? [
       ['month', '이 달 계획 · 실적', x => PJ.planIn(x.u, 'pk', ui.m) || PJ.actIn(x.u, 'pk', ui.m)],
       ['wait', '포장 대기', x => packWaiting(x.u)],
-      ['late', '지연', x => PJ.isLate(PJ.stage(x.u, 'pk', BASE))],
+      ['late', '계획일 경과', x => PJ.isLate(PJ.stage(x.u, 'pk', BASE))],
       ['packed', '포장 완료 · 미출하', x => packStock(x.u)],
       ['old', '그중 30일 이상', x => packStock(x.u) && stockDays(x.u) >= 30],
       ['est', '이 달 추정 실적', x => PJ.actIn(x.u, 'pk', ui.m) && !!g(x.u, 'pk', 'a').est]]
     : [
       ['month', '이 달 계획 · 실적', x => PJ.planIn(x.u, 'dj', ui.m) || PJ.actIn(x.u, 'dj', ui.m)],
-      ['late', '지연', x => PJ.isLate(PJ.stage(x.u, 'dj', BASE))],
+      ['late', '계획일 경과', x => PJ.isLate(PJ.stage(x.u, 'dj', BASE))],
       ['wait', '도장 대기', x => paintWaiting(x.u)],
       ['wip', '진행 중', x => ['wip', 'fix'].includes(PJ.stage(x.u, 'dj', BASE).s)],
       ['gap', '정산 차이', x => settleGap(x.u, ui.m)]];
