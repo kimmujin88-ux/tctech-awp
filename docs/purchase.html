@@ -1291,7 +1291,9 @@ function workItems(orders, receipts){
   }
 
   function normalizeDate(value, options) {
-    if (value instanceof Date) return Number.isFinite(value.getTime()) ? dateParts(value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate()) : null;
+    /* 엑셀 날짜 칸은 SheetJS(cellDates)가 '현지 자정'으로 만든다 → 현지 날짜로 읽어야 한다.
+       (UTC 로 읽으면 한국에서 하루 앞당겨져 매월 1일 입고가 전월로 빠진다.) 몇 초 오차는 1분 보정. */
+    if (value instanceof Date) { if (!Number.isFinite(value.getTime())) return null; const d = new Date(value.getTime() + 60000); return dateParts(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
     const text = code(value);
     if (!text) return null;
     let m = /^(\d{4})(\d{2})(\d{2})$/.exec(text);
@@ -5375,7 +5377,7 @@ var ERP_STATE = {
     const report = validateDraft(), config = settings(), d = ui.draft;
     if (report.errors.length) { ui.error = '열 연결 또는 원본 자료의 오류를 수정한 뒤 가져오세요.'; redraw(); return; }
     if (!report.rows.some(row => String(row.date).slice(0, 7) === config.month)) { ui.error = '선택한 월의 유효 입고 자료가 없습니다. 입고월을 확인하세요.'; redraw(); return; }
-    const same = ERP_STATE.batches.find(b => b.sha256 === d.sha256 && b.month === config.month && b.sheet === d.sheet && b.headerRow === d.headerRow && JSON.stringify(b.mapping) === JSON.stringify(d.mapping) && b.defaultVendor === d.defaultVendor);
+    const same = ERP_STATE.batches.find(b => (b.parser || 1) >= 2 && b.sha256 === d.sha256 && b.month === config.month && b.sheet === d.sheet && b.headerRow === d.headerRow && JSON.stringify(b.mapping) === JSON.stringify(d.mapping) && b.defaultVendor === d.defaultVendor);
     if (same) { activate(same); ui.draft = null; ui.error = ''; ui.detail = null; changed(); redraw(); return; }
     const random = typeof crypto !== 'undefined' && crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 4294967296);
     const id = 'ERP-' + Date.now().toString(36) + '-' + random.toString(36);
@@ -5387,7 +5389,7 @@ var ERP_STATE = {
       if (window.TCA && TCA.sb) { const { error } = await TCA.sb.from('po_blobs').upsert({ id: blobId, sha: d.sha256, b64: d.originalBase64 }); if (error) throw error; }
     } catch (e) { ui.busy = false; ui.error = '원본 파일을 보관하지 못했습니다: ' + (e.message || e) + ' — 잠시 뒤 다시 시도하세요.'; redraw(); return; }
     ui.busy = false;
-    const batch = { id, month: config.month, name: d.name, size: d.size, mimeType: d.type, sha256: d.sha256, originalBlob: blobId, importedAt: new Date().toISOString(), sheet: d.sheet, headerRow: d.headerRow, headers: getHeaders(), mapping: Object.assign({}, d.mapping), defaultVendor: d.defaultVendor, rows, warnings: JSON.parse(JSON.stringify((report.warnings || []).map(w => ({ row: w.row, field: w.field, code: w.code, message: w.message })))) };
+    const batch = { id, parser: 2, month: config.month, name: d.name, size: d.size, mimeType: d.type, sha256: d.sha256, originalBlob: blobId, importedAt: new Date().toISOString(), sheet: d.sheet, headerRow: d.headerRow, headers: getHeaders(), mapping: Object.assign({}, d.mapping), defaultVendor: d.defaultVendor, rows, warnings: JSON.parse(JSON.stringify((report.warnings || []).map(w => ({ row: w.row, field: w.field, code: w.code, message: w.message })))) };
     ERP_STATE.batches.push(batch); activate(batch);
     /* 이제 어느 업체에도 쓰이지 않는 같은 달 이전 자료는 대조 행을 비운다 (원본은 po_blobs 에 남음 · 원장 용량 관리) */
     const used = new Set(Object.values(ERP_STATE.activeByVendor[batch.month] || {}));
