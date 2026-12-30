@@ -2864,7 +2864,7 @@ VIEWS.vmatch = function(){
   const m=s.cMonth, vcode=s.mv, v=vOf(vcode);
   const key=vcode+'|'+m, file=VFILES[key];
   const erp=scopeR().filter(r=>r.date.startsWith(m)&&bomOf(r.bom).vendor===vcode);
-  const ed=canEdit('vmatch')||isVendor();
+  const ed=(canEdit('vmatch')||isVendor())&&!(window.TCA&&TCA.readOnly), isCap=!!(file&&file.kind==='cap'), CC=isCap?capCheck(vcode,m):null;
 
   /* P/O 기준 양측 대사 */
   const keys=[...new Set([...erp.map(r=>r.po||'(P/O 미기재)'), ...(file?file.rows.map(x=>x.po):[])])].sort();
@@ -2875,7 +2875,8 @@ VIEWS.vmatch = function(){
     const ep=E.length?rPrice(E[0]):null, vp=V.length?V[0].price:null;
     const ea=E.reduce((a,r)=>a+rAmt(r),0), va=V.reduce((a,x)=>a+Math.round(x.price*x.qty),0);
     let state, cls;
-    if(!file)            {state='자료 대기'; cls='none';}
+    if(isCap)            {state='모델별 대조 참고'; cls='none';}
+    else if(!file)       {state='자료 대기'; cls='none';}
     else if(!V.length)   {state='업체 자료 없음'; cls='bad'; onlyV++;}
     else if(!E.length)   {state='ERP 입고 없음'; cls='bad'; onlyE++;}
     else if(eq!==vq)     {state='수량 차이 '+sgn(vq-eq); cls='bad'; badN++;}
@@ -2893,7 +2894,7 @@ VIEWS.vmatch = function(){
   const vtabs=`<div class="seg">${scopeV().filter(x=>BOMS.some(b=>b.vendor===x.code)).map(x=>
     `<button data-mv="${x.code}" class="${x.code===vcode?'on':''}">${x.name}${VFILES[x.code+'|'+m]?'':' <span style="opacity:.6">○</span>'}</button>`).join('')}</div>`;
 
-  return head('ERP 입고 내역과 업체가 보낸 마감 자료를 P/O 단위로 대조합니다. 업체 원본 파일은 수정하지 않고 버전별로 보관합니다.',
+  return head('업체가 보낸 마감 자료(캡쳐)의 모델 · 대수 · 단가 · 금액을 옮겨 적으면 그 달 시스템 입고와 모델별로 대조합니다. 캡쳐 원본은 증빙으로 보관합니다.',
       `<div class="field"><label>마감월</label><select class="btn" id="cMonSel" style="padding:6px 9px">
         ${monList().map(x=>`<option value="${x}" ${x===m?'selected':''}>${ymL(x)}</option>`).join('')}</select></div>
        <button class="btn" data-act="vtmpl">업체 자료 양식 ⇩</button>
@@ -2903,21 +2904,22 @@ VIEWS.vmatch = function(){
       <div class="kpi"><div class="lbl">ERP 입고 전표</div><div class="val num">${erp.length}<span class="unit">건</span></div><div class="foot">${won(erp.reduce((a,r)=>a+rAmt(r),0))}원</div></div>
       <div class="kpi"><div class="lbl">업체 자료</div><div class="val" style="font-size:${file?'15px':'17px'};color:${file?'var(--ok)':'var(--warn)'}">${file?'등록 완료':'미등록'}</div>
         <div class="foot">${file?file.name:'업체 파일 대기'}</div></div>
-      <div class="kpi"><div class="lbl">대조 일치</div><div class="val num" style="color:var(--ok)">${okN}<span class="unit">건</span></div><div class="foot">P/O 단위</div></div>
-      <div class="kpi"><div class="lbl">불일치</div><div class="val num" style="color:${(badN+onlyE+onlyV)?'var(--bad)':'var(--ok)'}">${badN+onlyE+onlyV}<span class="unit">건</span></div>
+      <div class="kpi"><div class="lbl">대조 일치</div><div class="val num" style="color:var(--ok)">${isCap?CC.rows.filter(r=>r.cls==='ok').length:okN}<span class="unit">건</span></div><div class="foot">${isCap?'모델 단위':'P/O 단위'}</div></div>
+      <div class="kpi"><div class="lbl">불일치</div><div class="val num" style="color:${(isCap?CC.bad:badN+onlyE+onlyV)?'var(--bad)':'var(--ok)'}">${isCap?CC.bad:badN+onlyE+onlyV}<span class="unit">건</span></div>
         <div class="foot">수량·단가·누락 포함</div></div>
       <div class="kpi"><div class="lbl">마감 상태</div><div class="val" style="font-size:15px">${settleOf(vcode,m).status}</div><div class="foot">${ymL(m)}</div></div>
     </div>
-    <div class="card"><header><h3>${v.name} · ${ymL(m)} 대조 결과</h3>
-      <span class="note">${file?`업체 자료 ${file.name} (${file.at} 수신)`:'업체 자료 미등록 — ERP 측만 표시'}</span>
-      <div class="right noprint">${ed?`<button class="btn sm" data-act="vupload">업체 파일 등록</button>`:''}</div></header>
+    ${isCap?vmatchCap(m,vcode,ed):''}
+    <div class="card"><header><h3>${v.name} · ${ymL(m)} ${isCap?'입고 전표 (시스템 · P/O별 참고)':'대조 결과'}</h3>
+      <span class="note">${isCap?'업체 캡쳐에는 P/O가 없어 모델별로 대조합니다 (위 표)':file?`업체 자료 ${file.name} (${file.at} 수신)`:'업체 자료 미등록 — ERP 측만 표시'}</span>
+      <div class="right noprint">${ed&&!isCap?`<button class="btn sm solid" data-act="vupload">업체 마감 자료 입력</button>`:''}</div></header>
       <div class="scroll"><table><thead><tr><th>P/O No</th><th>모델</th><th>품번</th><th>입고일</th>
         <th class="r">ERP 수량</th><th class="r">업체 수량</th><th class="r">ERP 단가</th><th class="r">업체 단가</th>
         <th class="r">ERP 금액</th><th class="r">업체 금액</th><th class="c">결과</th></tr></thead>
       <tbody>${rows||`<tr><td colspan="11" class="empty"><strong>대조 대상이 없습니다</strong>해당 업체의 ${ymL(m)} 입고 내역이 없습니다.</td></tr>`}</tbody></table></div>
-      ${(badN+onlyE+onlyV)?`<div class="hint err"><b>불일치 ${badN+onlyE+onlyV}건</b> — 수량 차이는 입고 전표를, 단가 차이는 발주 시점 단가를 확인하세요. 단가 차이는 <b>재정산 관리</b>에서 확정 처리합니다.</div>`
+      ${isCap?'':(badN+onlyE+onlyV)?`<div class="hint err"><b>불일치 ${badN+onlyE+onlyV}건</b> — 수량 차이는 입고 전표를, 단가 차이는 발주 시점 단가를 확인하세요. 단가 차이는 <b>재정산 관리</b>에서 확정 처리합니다.</div>`
         :(file?`<div class="hint"><b>전건 일치</b> — 월 마감 정산에서 마감요청을 진행할 수 있습니다.</div>`
-              :`<div class="hint warn">업체 자료가 등록되면 자동으로 대조됩니다. 업체별 양식이 다르면 <b>업체별 컬럼 매핑</b>을 먼저 등록해야 합니다.</div>`)}
+              :`<div class="hint warn">업체가 보낸 마감 자료(캡쳐)를 <b>업체 마감 자료 입력</b>으로 옮겨 적으면 모델별로 자동 대조됩니다.</div>`)}
     </div>`;
 };
 
@@ -3219,7 +3221,7 @@ VIEWS.close = function(){
     return `<tr><td>${v.name}</td><td class="r num">${rr.length}</td><td class="r num">${won(a)}</td>
       <td class="r num">${won(e)}</td><td class="r num">${won(p)}</td><td class="r num">${mc?won(mc):'·'}</td>
       <td class="r num">${rv?sgn(rv):'·'}</td>
-      <td class="c"><button class="linkbtn" data-go="vmatch" data-mvv="${v.code}">${vf?'<span class="tag ok">수신</span>':'<span class="tag none">대기</span>'}</button></td>
+      <td class="c"><button class="linkbtn" data-go="vmatch" data-mvv="${v.code}">${vf?(vf.kind==='cap'&&capCheck(v.code,m).bad?'<span class="tag bad">차이 있음</span>':'<span class="tag ok">수신</span>'):'<span class="tag none">대기</span>'}</button></td>
       <td class="c">${gCell}</td>
       <td class="r num" style="font-weight:700;${bad.length?'color:var(--bad)':''}">${bad.length?'확정 불가':won(a+rv)}</td>
       <td class="c"><span class="tag ${chip}">${stt.status}</span></td>
@@ -3695,6 +3697,7 @@ function bind(){
     if(a==='pcsv') exportPrecon();
     if(a==='vtmpl') vendorTemplate();
     if(a==='vupload') vendorUpload();
+    if(a==='vcapimg') capView();
     if(a==='oadd2') ownerForm(null);
     if(a==='ocancel'){const f=$('oform'); if(f) f.innerHTML='';}
     if(a==='osave') saveOwner(x.dataset.idx===''?null:+x.dataset.idx);
@@ -3827,26 +3830,158 @@ function vendorTemplate(){
     [['ERP P/O번호','P/O 행','입고일','품번','품목명','입고수량','단가','공급가액','비고'],
      ['PO26090000','10','2026-09-01','','','','','','']]);
 }
+/* ============================================================
+   업체 마감 자료 — 캡쳐본 방식 (모델 · 대수 · 단가 · 금액 + 비정규)
+   업체가 보낸 캡쳐를 증빙으로 붙여 두고, 적힌 숫자를 그대로 옮겨 적으면
+   그 달 시스템 입고(단가표 기준 세트 단가)와 모델별로 대조한다.
+   VFILES[업체|월] = {kind:'cap', name, at, reg:[{bom,q,p,a,m}], irr:[{n,q,p,a,m}], total, img}
+   ============================================================ */
+const capNum = v => { const s=String(v??'').replace(/[^\d.\-]/g,''); return s===''||s==='-'?null:Number(s); };
+const capBoms = vcode => BOMS.filter(b=>b.vendor===vcode && (!isOff(b) || RECEIPTS.some(r=>r.bom===b.id)));
+function capCheck(vcode,m){
+  const f=VFILES[vcode+'|'+m]; if(!f||f.kind!=='cap') return null;
+  const erp=RECEIPTS.filter(r=>r.date.startsWith(m)&&bomOf(r.bom).vendor===vcode);
+  const ids=[...new Set([...erp.map(r=>r.bom), ...f.reg.map(x=>x.bom)])];
+  const rows=ids.map(id=>{
+    const E=erp.filter(r=>r.bom===id), V=f.reg.filter(x=>x.bom===id);
+    const eq=E.reduce((a,r)=>a+r.qty,0), ea=E.reduce((a,r)=>a+rAmt(r),0), ps=[...new Set(E.map(rPrice))];
+    const vq=V.reduce((a,x)=>a+(x.q||0),0), va=V.reduce((a,x)=>a+(x.a||0),0), vp=V.length?V[0].p:null;
+    let state, cls='bad';
+    if(!V.length) state='업체 자료에 없음';
+    else if(!E.length) state='시스템 입고 없음';
+    else if(eq!==vq) state='대수 차이 '+sgn(vq-eq);
+    else if(ps.length===1&&vp!=null&&Math.abs(vp-ps[0])>0.5) state='단가 차이 '+sgn(vp-ps[0]);
+    else if(Math.abs(va-ea)>1) state='금액 차이 '+sgn(va-ea);
+    else { state='일치'; cls='ok'; }
+    return {id,b:bomOf(id),eq,ea,ep:ps.length===1?ps[0]:null,multi:ps.length>1,vq,va,vp,memo:V.map(x=>x.m).filter(Boolean).join(' / '),state,cls};
+  });
+  const regV=f.reg.reduce((a,x)=>a+(x.a||0),0), irrV=f.irr.reduce((a,x)=>a+(x.a||0),0), sysA=erp.reduce((a,r)=>a+rAmt(r),0);
+  const arith=[...f.reg,...f.irr].filter(x=>x.q!=null&&x.p!=null&&x.a!=null&&Math.abs(x.q*x.p-x.a)>1);
+  const totBad=f.total!=null&&Math.abs(f.total-(regV+irrV))>1;
+  return {f,erp,rows,regV,irrV,sysA,arith,totBad,bad:rows.filter(r=>r.cls==='bad').length+(totBad?1:0)+arith.length};
+}
+function vmatchCap(m,vcode,ed){
+  const C=capCheck(vcode,m), f=C.f, v=vOf(vcode), mn=+m.slice(5);
+  const tr=C.rows.map(r=>`<tr><td><b>${esc(r.b?r.b.label:r.id)}</b></td><td class="num" style="color:var(--steel)">${r.b?r.b.parent:''}</td>
+      <td class="r num">${r.eq?won(r.eq):'·'}</td><td class="r num">${r.vq?won(r.vq):'·'}</td>
+      <td class="r num">${r.multi?'여러 단가':r.ep!=null?won2(r.ep):'·'}</td><td class="r num">${r.vp!=null?won2(r.vp):'·'}</td>
+      <td class="r num">${r.eq?won(r.ea):'·'}</td><td class="r num">${r.vq||r.va?won(r.va):'·'}</td>
+      <td class="c"><span class="tag ${r.cls}">${r.state}</span></td><td style="font-size:11px;color:var(--steel)">${esc(r.memo)}</td></tr>`).join('');
+  const it=f.irr.map(x=>`<tr><td>${esc(x.n)}</td><td class="r num">${x.q!=null?won(x.q):'·'}</td><td class="r num">${x.p!=null?won2(x.p):'·'}</td><td class="r num">${won(x.a)}</td><td style="font-size:11px">${esc(x.m||'')}</td></tr>`).join('');
+  const msg=[];
+  if(C.totBad) msg.push(`업체 자료의 합계 ${won(f.total)}원이 정규 + 비정규 ${won(C.regV+C.irrV)}원과 다릅니다`);
+  C.arith.forEach(x=>msg.push(`${esc(x.n||(bomOf(x.bom)||{}).label||'')} — 대수 × 단가(${won(x.q*x.p)})와 적힌 금액(${won(x.a)})이 다릅니다`));
+  return `<div class="card"><header><h3>${v.name} · ${ymL(m)} 모델별 대조 <span class="note" style="margin-left:6px">업체 마감 자료(캡쳐) ↔ 시스템 입고</span></h3>
+      <span class="note">${esc(f.name)} · ${f.at} 입력</span>
+      <div class="right noprint">${f.img?`<button class="btn sm" data-act="vcapimg">캡쳐 원본 보기</button>`:''}${ed?` <button class="btn sm" data-act="vupload">고치기</button>`:''}</div></header>
+    <div class="scroll"><table><thead><tr><th>모델</th><th>모품번</th><th class="r">시스템 대수</th><th class="r">업체 대수</th><th class="r">시스템 단가</th><th class="r">업체 단가</th>
+      <th class="r">시스템 금액</th><th class="r">업체 금액</th><th class="c">결과</th><th>업체 비고</th></tr></thead>
+    <tbody>${tr||'<tr><td colspan="10" class="empty">대조할 모델이 없습니다</td></tr>'}
+      <tr style="font-weight:700;background:var(--panel)"><td colspan="2">정규 소계</td><td class="r num">${won(C.rows.reduce((a,r)=>a+r.eq,0))}</td><td class="r num">${won(C.rows.reduce((a,r)=>a+r.vq,0))}</td><td></td><td></td>
+        <td class="r num">${won(C.sysA)}</td><td class="r num">${won(C.regV)}</td><td class="c">${Math.abs(C.sysA-C.regV)>1?`<span class="tag bad">${sgn(C.regV-C.sysA)}</span>`:'<span class="tag ok">일치</span>'}</td><td></td></tr></tbody></table></div>
+    <h4 style="margin:16px 0 6px;font-size:12.5px">비정규 <span class="note">${f.irr.length?f.irr.length+'건 · '+won(C.irrV)+'원 — 시스템 입고에는 없는 비용이라 내용만 확인합니다':'없음'}</span></h4>
+    ${f.irr.length?`<div class="scroll"><table><thead><tr><th>내용</th><th class="r">수량</th><th class="r">단가</th><th class="r">금액</th><th>비고</th></tr></thead><tbody>${it}</tbody></table></div>`:''}
+    <div class="kpis" style="margin-top:14px">
+      <div class="kpi"><div class="lbl">정규 (업체)</div><div class="val num">${won(C.regV)}<span class="unit">원</span></div><div class="foot">시스템 ${won(C.sysA)}원</div></div>
+      <div class="kpi"><div class="lbl">비정규 (업체)</div><div class="val num">${won(C.irrV)}<span class="unit">원</span></div><div class="foot">내용 확인</div></div>
+      <div class="kpi"><div class="lbl">업체 청구 합계</div><div class="val num">${won(C.regV+C.irrV)}<span class="unit">원</span></div><div class="foot">${f.total!=null?'자료에 적힌 합계 '+won(f.total)+'원':'합계 미입력'}</div></div>
+    </div>
+    ${C.bad?`<div class="hint err"><b>확인할 것 ${C.bad}건</b>${msg.length?' — '+msg.join(' · '):''}${C.rows.some(r=>r.cls==='bad')?' · 대수 차이는 입고 전표를, 단가 차이는 단가표 개정을 확인하세요.':''}</div>`
+      :`<div class="hint"><b>정규 ${mn}월 입고와 모두 일치</b> — 비정규 ${won(C.irrV)}원은 내용 확인 후 마감에 함께 반영하세요.</div>`}
+  </div>`;
+}
+/* 입력 창 — 캡쳐는 Ctrl+V 로 붙여 넣거나 파일로 고른다 */
+let _cap=null;
 function vendorUpload(){
-  const s=cur().st, key=s.mv+'|'+s.cMonth;
-  openDialog('업체 마감 자료 등록 — '+vOf(s.mv).name,
-    `<div class="upl"><strong>업체 마감 파일 선택</strong><p>CSV 또는 XLSX · 원본은 수정하지 않고 버전별로 보관합니다</p>
-      <label class="btn" for="vfile">파일 선택</label><input id="vfile" type="file" accept=".csv,.xlsx,.xls">
-      <div id="vfname" style="font-size:10.5px;color:var(--steel);margin-top:9px">선택된 파일 없음</div></div>
-     <div class="hint" style="margin-top:10px">업체별 양식이 다르면 <b>업체별 컬럼 매핑</b>을 먼저 등록해야 합니다.
-       현재 화면은 파일 수신 사실과 대조 결과만 관리하는 단계입니다.</div>`,
-    [{t:'등록', cls:'solid', act:'vfsave'},{t:'취소', cls:'', act:'dlgclose'}]);
-  const f=$('vfile'); if(f) f.onchange=e=>{const x=e.target.files[0];
-    $('vfname').textContent = x ? x.name+' · '+Math.round(x.size/1024)+' KB' : '선택된 파일 없음';
-    $('vfname').dataset.name = x?x.name:'';};
-  const btn=[...document.querySelectorAll('[data-act="vfsave"]')][0];
-  if(btn) btn.onclick=()=>{
-    const nm=($('vfname')||{dataset:{}}).dataset.name;
-    if(!nm){ alert('파일을 먼저 선택하세요.'); return; }
-    VFILES[key]=Object.assign({name:nm, at:new Date().toISOString().slice(0,10)},
-      VFILES[key]?{rows:VFILES[key].rows}:{rows:[]});
-    closeDialog(); paint();
-  };
+  const s=cur().st, m=s.cMonth, vcode=s.mv, key=vcode+'|'+m, old=VFILES[key];
+  const bl=capBoms(vcode), got=[...new Set(RECEIPTS.filter(r=>r.date.startsWith(m)&&bomOf(r.bom).vendor===vcode).map(r=>r.bom))];
+  _cap={key,vcode,m,img:null,imgNew:false,
+    reg: old&&old.kind==='cap'?old.reg.map(x=>({...x})):(got.length?got:[(bl[0]||{}).id]).map(id=>({bom:id,q:null,p:null,a:null,m:''})),
+    irr: old&&old.kind==='cap'?old.irr.map(x=>({...x})):[],
+    total: old&&old.kind==='cap'?old.total:null, hadImg:!!(old&&old.img)};
+  openDialog(`업체 마감 자료 입력 — ${vOf(vcode).name} · ${ymL(m)}`,
+    `<div id="capImg" class="upl" tabindex="0" style="cursor:pointer"><strong>캡쳐본 붙여 넣기</strong>
+       <p>업체가 보낸 캡쳐를 복사한 뒤 이 창에서 <b>Ctrl+V</b> — 또는 눌러서 그림 파일 고르기 (증빙으로 보관)</p>
+       <input id="capFile" type="file" accept="image/*" hidden><div id="capPrev" style="margin-top:8px"></div></div>
+     <h5 style="margin:14px 0 6px;font-size:12.5px">정규 <span class="note">캡쳐에 적힌 대로 — 금액은 대수 × 단가로 채워지고, 다르면 고쳐 적으세요</span></h5>
+     <div id="capReg"></div>
+     <h5 style="margin:14px 0 6px;font-size:12.5px">비정규</h5><div id="capIrr"></div>
+     <div class="form" style="margin-top:12px"><div class="field"><label>업체 자료 합계 (적힌 값)</label><input id="capTot" inputmode="numeric" style="width:160px;text-align:right" value="${_cap.total!=null?won(_cap.total):''}"></div>
+       <div class="field"><label>정규 + 비정규 (계산)</label><div id="capSum" class="num" style="padding:6px 0;font-weight:700"></div></div></div>`,
+    [...(old?[{t:'삭제',cls:'',act:'vcapdel'}]:[]),{t:'저장',cls:'solid',act:'vcapsave'},{t:'취소',cls:'',act:'dlgclose'}]);
+  $('dlg').classList.add('wide'); capBtns();
+  capDraw();
+  if(_cap.hadImg) capLoadImg(old.img).then(b=>{ if(_cap&&_cap.key===key&&!_cap.imgNew&&b){ _cap.img=b; capPrev(); } });
+  const box=$('capImg'), fi=$('capFile');
+  box.onclick=e=>{ if(e.target===fi) return; fi.click(); };
+  fi.onchange=e=>{ const x=e.target.files[0]; if(x) capTake(x); };
+  box.ondragover=e=>e.preventDefault(); box.ondrop=e=>{ e.preventDefault(); const x=e.dataTransfer.files[0]; if(x&&/^image/.test(x.type)) capTake(x); };
+}
+document.addEventListener('paste',e=>{
+  if(!_cap||!$('capImg')) return;
+  const it=[...(e.clipboardData||{}).items||[]].find(x=>/^image/.test(x.type)); if(!it) return;
+  e.preventDefault(); capTake(it.getAsFile());
+});
+
+function capBtns(){ $('dlg').querySelectorAll('[data-act]').forEach(x=>x.onclick=()=>{ const a=x.dataset.act;
+  if(a==='dlgclose'){ _cap=null; closeDialog(); }
+  if(a==='vcapsave') capSave();
+  if(a==='vcapdel'&&confirm('이 달 업체 마감 자료 입력을 지울까요?')){ const s2=cur().st; delete VFILES[s2.mv+'|'+s2.cMonth]; _cap=null; closeDialog(); paint(); } }); }
+function capTake(file){
+  const fr=new FileReader(); fr.onload=()=>{ const im=new Image(); im.onload=()=>{
+    const k=Math.min(1,1600/im.width), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+    const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height);
+    _cap.img=c.toDataURL('image/jpeg',.88); _cap.imgNew=true; capPrev(); }; im.src=fr.result; }; fr.readAsDataURL(file);
+}
+function capPrev(){ const p=$('capPrev'); if(p) p.innerHTML=_cap.img?`<img src="${_cap.img}" alt="업체 마감 자료 캡쳐" style="max-width:100%;max-height:300px;border:1px solid var(--rule)">`:''; }
+async function capLoadImg(id){ try{ const {data}=await TCA.sb.from('po_blobs').select('b64').eq('id',id).maybeSingle(); return data&&data.b64; }catch(e){ return null; } }
+function capDraw(){
+  const bl=capBoms(_cap.vcode), inp=(t,i,k,v,w)=>`<input data-cap="${t}" data-i="${i}" data-k="${k}" value="${v==null?'':esc(typeof v==='number'?won2(v):v)}" style="width:${w}px;${k==='m'||k==='n'?'':'text-align:right'}"${k==='m'||k==='n'?'':' inputmode="decimal"'}>`;
+  $('capReg').innerHTML=`<table><thead><tr><th>모델 (시스템 단가표)</th><th class="r">대수</th><th class="r">단가</th><th class="r">금액</th><th>비고</th><th></th></tr></thead><tbody>${
+    _cap.reg.map((x,i)=>`<tr><td><select data-cap="reg" data-i="${i}" data-k="bom">${bl.map(b=>`<option value="${b.id}"${b.id===x.bom?' selected':''}>${esc(b.label)} (${b.parent})</option>`).join('')}</select></td>
+      <td>${inp('reg',i,'q',x.q,70)}</td><td>${inp('reg',i,'p',x.p,110)}</td><td>${inp('reg',i,'a',x.a,130)}</td><td>${inp('reg',i,'m',x.m,160)}</td>
+      <td><button class="linkbtn" data-capdel="reg" data-i="${i}">빼기</button></td></tr>`).join('')}</tbody></table><button class="linkbtn" data-capadd="reg" style="margin-top:6px">+ 모델 줄 추가</button>`;
+  $('capIrr').innerHTML=(_cap.irr.length?`<table><thead><tr><th>내용</th><th class="r">수량</th><th class="r">단가</th><th class="r">금액</th><th>비고</th><th></th></tr></thead><tbody>${
+    _cap.irr.map((x,i)=>`<tr><td>${inp('irr',i,'n',x.n,170)}</td><td>${inp('irr',i,'q',x.q,70)}</td><td>${inp('irr',i,'p',x.p,110)}</td><td>${inp('irr',i,'a',x.a,130)}</td><td>${inp('irr',i,'m',x.m,160)}</td>
+      <td><button class="linkbtn" data-capdel="irr" data-i="${i}">빼기</button></td></tr>`).join('')}</tbody></table>`:'<div class="note">비정규가 있으면 줄을 추가하세요.</div>')+`<button class="linkbtn" data-capadd="irr" style="margin-top:6px">+ 비정규 줄 추가</button>`;
+  const dlg=$('dlg');
+  dlg.querySelectorAll('[data-cap]').forEach(el=>{
+    const ev=el.tagName==='SELECT'?'change':'input';
+    el.addEventListener(ev,()=>{ const r=_cap[el.dataset.cap][+el.dataset.i], k=el.dataset.k;
+      if(k==='bom'||k==='m'||k==='n') r[k]=el.value;
+      else { r[k]=capNum(el.value); if(k==='a') r.aSet=el.value.trim()!==''; 
+        if((k==='q'||k==='p')&&!r.aSet&&r.q!=null&&r.p!=null){ r.a=Math.round(r.q*r.p); const a=dlg.querySelector(`[data-cap="${el.dataset.cap}"][data-i="${el.dataset.i}"][data-k="a"]`); if(a) a.value=won(r.a); } }
+      capSum(); });
+    el.addEventListener('change',e=>e.stopPropagation());
+  });
+  dlg.querySelectorAll('[data-capadd]').forEach(b=>b.onclick=()=>{ const t=b.dataset.capadd; _cap[t].push(t==='reg'?{bom:(bl[0]||{}).id,q:null,p:null,a:null,m:''}:{n:'',q:null,p:null,a:null,m:''}); capDraw(); });
+  dlg.querySelectorAll('[data-capdel]').forEach(b=>b.onclick=()=>{ _cap[b.dataset.capdel].splice(+b.dataset.i,1); capDraw(); });
+  const t=$('capTot'); t.oninput=()=>{ _cap.total=capNum(t.value); capSum(); }; t.onchange=e=>e.stopPropagation();
+  capSum();
+}
+function capSum(){ const a=[..._cap.reg,..._cap.irr].reduce((s,x)=>s+(x.a||0),0), el=$('capSum'); if(!el) return;
+  const bad=_cap.total!=null&&Math.abs(_cap.total-a)>1;
+  el.innerHTML=won(a)+'원'+(_cap.total==null?'':bad?` <span class="tag bad">적힌 합계와 ${sgn(_cap.total-a)}</span>`:' <span class="tag ok">합계 일치</span>'); }
+async function capSave(){
+  const c=_cap; if(!c) return;
+  const reg=c.reg.filter(x=>x.bom&&(x.q!=null||x.a!=null)).map(x=>({bom:x.bom,q:x.q,p:x.p,a:x.a!=null?x.a:(x.q!=null&&x.p!=null?Math.round(x.q*x.p):0),m:x.m||''}));
+  const irr=c.irr.filter(x=>(x.n||'').trim()||x.a!=null).map(x=>({n:(x.n||'').trim(),q:x.q,p:x.p,a:x.a!=null?x.a:(x.q!=null&&x.p!=null?Math.round(x.q*x.p):0),m:x.m||''}));
+  if(!reg.length&&!irr.length){ alert('캡쳐에 적힌 대수 · 금액을 한 줄 이상 적어 주세요.'); return; }
+  const old=VFILES[c.key]; let img=old&&old.img||null;
+  if(c.imgNew&&c.img){
+    if(window.TCA&&TCA.readOnly){ alert('조회 전용 계정은 저장할 수 없습니다.'); return; }
+    img='vcap:'+c.vcode+':'+c.m;
+    const {error}=await TCA.sb.from('po_blobs').upsert({id:img,sha:null,b64:c.img});
+    if(error){ alert('캡쳐를 저장하지 못했습니다: '+error.message); return; }
+  }
+  VFILES[c.key]={kind:'cap',name:'업체 마감 자료 (캡쳐 입력)',at:new Date().toISOString().slice(0,10),reg,irr,total:c.total,img,rows:[]};
+  _cap=null; closeDialog(); paint();
+}
+function capView(){
+  const s=cur().st, f=VFILES[s.mv+'|'+s.cMonth]; if(!f||!f.img) return;
+  openDialog(`캡쳐 원본 — ${vOf(s.mv).name} · ${ymL(s.cMonth)}`,'<div id="capBig" class="note">불러오는 중…</div>',[{t:'닫기',cls:'',act:'dlgclose'}]);
+  $('dlg').classList.add('wide'); capBtns();
+  capLoadImg(f.img).then(b=>{ const el=$('capBig'); if(el) el.innerHTML=b?`<img src="${b}" alt="업체 마감 자료 캡쳐" style="max-width:100%">`:'캡쳐를 불러오지 못했습니다.'; });
 }
 function exportPlanXls(){
   const s=cur().st, m=s.oMonth;
