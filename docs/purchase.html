@@ -3178,10 +3178,12 @@ VIEWS.recv = function(){
 function erpGate(vcode,m){
   if(typeof window.erpCanClose!=='function'||typeof ERP_STATE==='undefined')
     return {has:false,ok:true,reason:''};
-  const b=ERP_STATE.batches.find(x=>x.id===ERP_STATE.activeByMonth[m]&&x.month===m);
-  if(!b) return {has:false,ok:true,reason:''};
+  /* 업체별: 이 달 그 업체 ERP 자료가 올라온 경우에만 게이트를 건다 (자료가 없는 업체는 기존 방식) */
+  if(typeof window.erpHasVendor==='function'&&!window.erpHasVendor(vcode,m)) return {has:false,ok:true,reason:''};
   const r=window.erpCanClose(vcode,m);
-  return {has:true,ok:!!r.ok,reason:r.reason||'',batchId:b.id,fileName:b.name,sha256:b.sha256};
+  if(!r.batchId&&!r.ok&&/먼저 올리세요/.test(r.reason||'')) return {has:false,ok:true,reason:''};
+  const b=ERP_STATE.batches.find(x=>x.id===r.batchId)||{};
+  return {has:true,ok:!!r.ok,reason:r.reason||'',batchId:r.batchId||b.id,fileName:b.name,sha256:r.sha256||b.sha256};
 }
 
 VIEWS.close = function(){
@@ -5006,19 +5008,23 @@ var ERP_STATE = {
   'use strict';
   const FIELD_NAMES = {
     vendor: '업체코드', po: 'P/O 번호', poLine: 'P/O 행', part: '품번', date: '입고일',
-    qty: '입고수량', unitPrice: '단가', amount: '공급가액', documentNo: '입고전표번호', documentLine: '전표 행'
+    qty: '입고수량', unitPrice: '단가', amount: '공급가액', documentNo: '입고전표번호', documentLine: '전표 행',
+    itemName: '품목명', spec: '품목규격 (모델)'
   };
+  /* 별칭은 앞에 있을수록 우선한다. ERP 미매입입고상세조회(S): 거래처(코드) · 품목 · P/O No · 발주순서 · 입고번호 · 재고처리순서 */
   const ALIASES = {
-    vendor: ['업체코드', '공급처코드', '거래처코드', '매입처코드', '협력사코드', 'vendorcode', 'vendor', '업체명', '공급처명', '거래처명'],
-    po: ['erp p/o번호', 'p/o번호', 'p/o no', 'p/ono', 'pono', 'po', '발주번호', '발주no', '구매오더번호'],
-    poLine: ['p/o행', 'p/o순번', 'po행', '발주행', '발주순번', '발주항번', 'poline'],
-    part: ['품번', '품목코드', '자재코드', '품목번호', 'partno', 'partnumber', 'itemcode', '모품번'],
+    vendor: ['거래처', '업체코드', '공급처코드', '거래처코드', '매입처코드', '협력사코드', 'vendorcode', 'vendor', '업체명', '공급처명', '거래처명'],
+    po: ['p/o no', 'erp p/o번호', 'p/o번호', 'p/ono', 'pono', 'po', '발주번호', '발주no', '구매오더번호'],
+    poLine: ['발주순서', 'p/o행', 'p/o순번', 'po행', '발주행', '발주순번', '발주항번', 'poline'],
+    part: ['품번', '품목', '품목코드', '자재코드', '품목번호', 'partno', 'partnumber', 'itemcode', '모품번'],
+    itemName: ['품목명', '품명', 'itemname'],
+    spec: ['품목규격', '규격', 'spec'],
     date: ['입고일', '입고일자', '실제입고일', '전표일자', '입고일시', 'receiptdate'],
     qty: ['입고수량', '수량', '검수수량', '매입수량', 'receiptqty', 'qty', 'quantity'],
     unitPrice: ['단가', '입고단가', '발주단가', '매입단가', '적용단가', 'unitprice', 'price'],
     amount: ['공급가액', '공급금액', '입고금액', '매입금액', 'erp금액', '금액', 'amount', 'netamount'],
     documentNo: ['입고전표번호', '입고번호', '전표번호', '입고문서번호', 'grno', 'documentno'],
-    documentLine: ['전표행', '전표순번', '입고순번', '전표항번', 'documentline']
+    documentLine: ['재고처리순서', '전표행', '전표순번', '입고순번', '전표항번', 'documentline']
   };
   const ui = { draft: null, busy: false, error: '', vendor: '', search: '', onlyBad: false, detail: null, lastResult: null, lastWebWarnings: [] };
   const norm = value => String(value == null ? '' : value).toLowerCase().replace(/[\s_\-()\[\].]/g, '');
@@ -5060,9 +5066,48 @@ var ERP_STATE = {
   const settings = () => {
     ERP_STATE.batches = Array.isArray(ERP_STATE.batches) ? ERP_STATE.batches : [];
     ERP_STATE.activeByMonth = ERP_STATE.activeByMonth || {};
-    return ERP_STATE.settings = Object.assign({ month: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 7), mode: 'parent', includePoLine: false, quantityTolerance: 0, priceTolerance: 0, amountTolerance: 0 }, ERP_STATE.settings || {});
+    ERP_STATE.activeByVendor = ERP_STATE.activeByVendor || {};
+    const s = ERP_STATE.settings = Object.assign({ month: new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 7), mode: 'children', includePoLine: false, quantityTolerance: 0, priceTolerance: 0, amountTolerance: 0 }, ERP_STATE.settings || {});
+    s.mode = 'children'; // ERP 미매입입고상세는 구성품 품번 단위로 내려온다 → 전산 SET 입고를 BOM 으로 전개해 맞춘다
+    return s;
   };
   const activeBatch = month => ERP_STATE.batches.find(b => b.id === ERP_STATE.activeByMonth[month] && b.month === month) || null;
+  const batchVendors = b => b && b.pruned ? (b.vendors || []) : [...new Set((b && b.rows || []).map(r => String(r.vendor)))];
+  /* 업체별로 '이 달 대조에 쓰는 ERP 자료'를 따로 둔다. 한 업체 자료만 올려도 다른 업체 마감이 막히지 않게 하기 위함. */
+  function coverage(month) {
+    settings();
+    const out = {}, map = ERP_STATE.activeByVendor[month] || {};
+    Object.keys(map).forEach(v => { const b = ERP_STATE.batches.find(x => x.id === map[v] && x.month === month); if (b) out[v] = b; });
+    const legacy = activeBatch(month);
+    if (legacy && !Object.keys(map).length) batchVendors(legacy).forEach(v => { if (!out[v]) out[v] = legacy; });
+    return out;
+  }
+  function activate(batch) {
+    settings();
+    const map = ERP_STATE.activeByVendor[batch.month] = ERP_STATE.activeByVendor[batch.month] || {};
+    batchVendors(batch).forEach(v => { map[v] = batch.id; });
+    ERP_STATE.activeByMonth[batch.month] = batch.id;
+  }
+  const bomById = id => BOMS.find(b => b.id === id) || null;
+  const recVendor = r => { const b = bomById(r.bom); return b ? String(b.vendor) : ''; };
+  const linesOf = r => Array.isArray(r.bomLines) && r.bomLines.length ? r.bomLines : ((typeof revAt === 'function' && bomById(r.bom) && (revAt(bomById(r.bom), r.date) || {}).lines) || []);
+  function bomParts(b) {
+    const set = new Set();
+    (b.revs || []).forEach(rv => (rv.lines || []).forEach(l => set.add(String(l.pn))));
+    (b.lines || []).forEach(l => set.add(String(l.pn)));
+    return set;
+  }
+  function ourParts(vendor) {
+    const set = new Set();
+    BOMS.filter(b => String(b.vendor) === String(vendor)).forEach(b => { bomParts(b).forEach(p => set.add(p)); if (b.parent) set.add(String(b.parent)); });
+    RECEIPTS.filter(r => recVendor(r) === String(vendor)).forEach(r => (r.bomLines || []).forEach(l => set.add(String(l.pn))));
+    return set;
+  }
+  /* ERP 에만 있는 P/O 의 모델 추정: 그 P/O 의 품번을 모두 담고 있는 우리 단가표가 하나뿐이면 그 모델. */
+  function guessBom(vendor, parts) {
+    const hits = BOMS.filter(b => String(b.vendor) === String(vendor) && b.mode === 'SET' && parts.every(p => bomParts(b).has(p)));
+    return hits.length === 1 ? hits[0] : null;
+  }
   /* 마감된 업체가 있는 월에도 ERP 자료는 가져올 수 있다 (다른 업체 대조를 막지 않기 위함).
      확정 업체의 금액은 확정 당시 스냅샷으로 고정되어 있으므로 새 자료로 바뀌지 않는다. */
   function lockReason(month) {
@@ -5097,8 +5142,10 @@ var ERP_STATE = {
     if (!ui.draft) return;
     const headers = getHeaders(), mapping = {};
     Object.keys(FIELD_NAMES).forEach(key => {
-      const index = headers.findIndex(header => ALIASES[key].some(alias => norm(header) === norm(alias)));
-      if (index >= 0) mapping[key] = index;
+      for (const alias of ALIASES[key]) {
+        const index = headers.findIndex((header, i) => norm(header) === norm(alias) && !Object.values(mapping).includes(i));
+        if (index >= 0) { mapping[key] = index; break; }
+      }
     });
     ui.draft.mapping = mapping;
   }
@@ -5121,17 +5168,83 @@ var ERP_STATE = {
     });
     return report;
   }
-  function compare(month, batch) {
+  /* 대조 = ERP 자료가 올라온 업체만. 전산 입고(SET)는 BOM 으로 전개해 'P/O + 품번' 단위로 ERP 행과 맞추고,
+     화면에는 'P/O + 모델' 단위로 묶어 보여 준다. 우리 단가표에 없는 모델(ERP 에만 있는 다른 모델 P/O)은 대조 대상 외로 따로 둔다. */
+  function compare(month) {
     const config = settings();
-    if (!hasCore()) return { results: [], summary: { total: 0, matched: 0, different: 0, webOnly: 0, erpOnly: 0, review: 0, webAmount: 0, erpAmount: 0, amountDelta: 0, canClose: false }, warnings: [{ message: '대조 모듈을 불러오지 못했습니다.' }] };
-    const web = ERPCore.buildWebRows({ boms: BOMS, receipts: RECEIPTS.filter(r => String(r.date || '').slice(0, 7) === month), getEffectiveRevision: revAt, mode: config.mode, vendors: VENDORS });
-    const erpRows = batch ? batch.rows.filter(r => String(r.date || '').slice(0, 7) === month) : [];
-    const result = ERPCore.reconcile(web.rows, erpRows, config);
+    const empty = { results: [], groups: [], outScope: [], vendors: [], summary: { total: 0, matched: 0, different: 0, webOnly: 0, erpOnly: 0, review: 0, webAmount: 0, erpAmount: 0, amountDelta: 0, canClose: false }, warnings: [] };
+    if (!hasCore()) return Object.assign(empty, { warnings: [{ message: '대조 모듈을 불러오지 못했습니다.' }] });
+    const cov = coverage(month), vendors = Object.keys(cov);
+    const recs = RECEIPTS.filter(r => String(r.date || '').slice(0, 7) === month && vendors.includes(recVendor(r)));
+    const web = ERPCore.buildWebRows({ boms: BOMS, receipts: recs, getEffectiveRevision: revAt, mode: 'children', vendors: VENDORS });
+    const webPo = {};
+    web.rows.forEach(r => { (webPo[r.vendor] = webPo[r.vendor] || new Set()).add(String(r.po).toUpperCase()); });
+    const erpAll = vendors.flatMap(v => cov[v].rows.filter(r => String(r.vendor) === v && String(r.date || '').slice(0, 7) === month));
+    const byPo = new Map();
+    erpAll.forEach(r => { const k = r.vendor + '|' + String(r.po).toUpperCase(); if (!byPo.has(k)) byPo.set(k, []); byPo.get(k).push(r); });
+    const inScope = [], outScope = [], parts = {};
+    byPo.forEach((rows, k) => {
+      const [v, po] = k.split('|');
+      if (webPo[v] && webPo[v].has(po)) { inScope.push(...rows); return; }
+      const mine = parts[v] = parts[v] || ourParts(v), ps = [...new Set(rows.map(r => String(r.part)))];
+      const ours = ps.filter(p => mine.has(p)).length;
+      if (ours && ours * 2 >= ps.length) inScope.push(...rows);
+      else outScope.push({ vendor: v, po, rows, qty: rows.reduce((a, r) => a + (Number(r.qty) || 0), 0), amount: rows.reduce((a, r) => a + (Number(r.amount) || 0), 0), spec: [...new Set(rows.map(r => r.spec).filter(Boolean))].join(' / '), ours });
+    });
+    const result = ERPCore.reconcile(web.rows, inScope, config);
     result.warnings = (web.warnings || []).map(warning => {
-      const receipt = RECEIPTS.find(r => String(r.id) === String(warning.id)), bom = receipt && BOMS.find(b => b.id === receipt.bom);
+      const receipt = RECEIPTS.find(r => String(r.id) === String(warning.id)), bom = receipt && bomById(receipt.bom);
       return Object.assign({}, warning, { vendor: bom ? String(bom.vendor) : warning.vendor });
     });
+    result.vendors = vendors; result.coverage = cov; result.outScope = outScope;
+    result.groups = poGroups(result.results, recs);
     return result;
+  }
+  function poGroups(results, recs) {
+    const map = new Map();
+    results.forEach(row => { const k = row.vendor + '|' + row.po; if (!map.has(k)) map.set(k, { key: k, vendor: String(row.vendor), po: row.po, parts: [] }); map.get(k).parts.push(row); });
+    return [...map.values()].map(g => {
+      const rc = recs.filter(r => recVendor(r) === g.vendor && String(r.po || '').toUpperCase() === g.po);
+      const erpRows = g.parts.flatMap(p => p.erp ? p.erp.rows : []);
+      const erpQty = pn => { const p = g.parts.find(x => x.part === String(pn)); return p && p.erp && p.erp.qty != null ? p.erp.qty : 0; };
+      let bomList = [...new Set(rc.map(r => r.bom))].map(bomById).filter(Boolean), guessed = false;
+      if (!rc.length) { const b = guessBom(g.vendor, [...new Set(erpRows.map(r => String(r.part)))]); if (b) { bomList = [b]; guessed = true; } }
+      const model = bomList.map(b => b.label).join(' + ') || ([...new Set(erpRows.map(r => r.spec).filter(Boolean))].join(' / ') || '모델 추정 불가');
+      const webSets = rc.length ? rc.reduce((a, r) => a + (Number(r.qty) || 0), 0) : null;
+      /* ERP 환산 대수 = 품번별 ERP 수량 ÷ 세트당 수량. 모든 품번이 같은 값이어야 '온전한 n 대' */
+      let erpSets = null;
+      if (bomList.length === 1) {
+        const lines = rc.length ? linesOf(rc[0]) : ((typeof revAt === 'function' && (revAt(bomList[0], erpRows[0] && erpRows[0].date) || {}).lines) || bomList[0].lines || []);
+        const vals = lines.filter(l => Number(l.per) > 0).map(l => erpQty(l.pn) / Number(l.per));
+        if (vals.length) erpSets = { min: Math.min(...vals), max: Math.max(...vals) };
+      }
+      const webAmount = rc.length ? rc.reduce((a, r) => a + (typeof rAmt === 'function' ? rAmt(r) : 0), 0) : null;
+      const erpAmount = erpRows.length ? erpRows.reduce((a, r) => a + (Number(r.amount) || 0), 0) : null;
+      const reasons = [];
+      let status;
+      if (!rc.length) status = 'erp_only';
+      else if (!erpRows.length) status = 'web_only';
+      else {
+        const bad = g.parts.filter(p => p.status !== 'match');
+        const list = arr => arr.slice(0, 5).join(', ') + (arr.length > 5 ? ' 외 ' + (arr.length - 5) + '개' : '');
+        if (bad.some(p => p.status === 'erp_only')) reasons.push('ERP 에만 있는 품번 ' + list(bad.filter(p => p.status === 'erp_only').map(p => p.part)));
+        if (bad.some(p => p.status === 'web_only')) reasons.push('ERP 에 없는 품번 ' + list(bad.filter(p => p.status === 'web_only').map(p => p.part)));
+        const qtyBad = bad.filter(p => (p.differences || []).includes('qty')), priceBad = bad.filter(p => (p.differences || []).includes('unitPrice'));
+        if (qtyBad.length) {
+          const whole = erpSets && erpSets.min === erpSets.max && qtyBad.length === g.parts.filter(p => p.web && p.erp).length;
+          reasons.push(whole ? '대수 차이 — 전산 ' + num(webSets) + '대 / ERP ' + num(erpSets.min) + '대 (전 품번)' : '수량 차이 ' + list(qtyBad.map(p => p.part + ' (' + delta(p.delta.qty) + ')')));
+        }
+        if (priceBad.length) reasons.push('단가 차이 ' + list(priceBad.map(p => p.part + ' (전산 ' + num(p.web.unitPrice) + ' / ERP ' + (p.erp.prices.length > 1 ? p.erp.prices.map(num).join('·') : num(p.erp.unitPrice)) + ')')));
+        if (!qtyBad.length && !priceBad.length && bad.some(p => (p.differences || []).includes('amount'))) reasons.push('금액 차이 ' + list(bad.filter(p => (p.differences || []).includes('amount')).map(p => p.part)));
+        if (bad.some(p => p.status === 'review')) reasons.push('확인 필요 ' + [...new Set(bad.filter(p => p.status === 'review').flatMap(p => (p.issues || []).map(issueText)))].join(' · '));
+        if (webAmount != null && erpAmount != null && Math.abs(webAmount - erpAmount) > (Number(settings().amountTolerance) || 0) && !reasons.length) reasons.push('P/O 금액 차이 ' + delta(erpAmount - webAmount) + '원');
+        status = !reasons.length ? 'match' : bad.every(p => p.status === 'review') && !reasons.some(x => x.startsWith('P/O')) ? 'review' : 'difference';
+      }
+      if (status === 'erp_only') reasons.push(guessed ? '전산 입고 누락 의심 — ' + model + ' 로 추정' : '전산 입고 누락 의심 — 공용 품번만 있어 모델 확인 필요');
+      if (status === 'web_only') reasons.push('ERP 미매입입고에 이 P/O 가 없습니다 (ERP 입고 처리 누락 또는 입고월 차이)');
+      const webDates = [...new Set(rc.map(r => r.date))].sort(), erpDates = [...new Set(erpRows.map(r => r.date))].sort();
+      return Object.assign(g, { rc, model, guessed, webSets, erpSets, webAmount, erpAmount, amountDelta: webAmount != null && erpAmount != null ? erpAmount - webAmount : null, status, reasons, webDates, erpDates, canClose: status === 'match' });
+    }).sort((a, b) => (a.status === 'match') - (b.status === 'match') || a.vendor.localeCompare(b.vendor) || a.po.localeCompare(b.po));
   }
   function issueText(issue) { return typeof issue === 'string' ? issue : issue.message || issue.code || ''; }
   function reportList(items, label, cls) {
@@ -5166,30 +5279,49 @@ var ERP_STATE = {
       <div class="erp-note" style="margin-top:8px">전체 ${num(report.rows.length)}개 유효 행 중 ${num(inMonth)}개가 ${html(month)} 입고입니다.${report.rows.length !== inMonth ? ` 다른 월 ${num(report.rows.length - inMonth)}개는 이 달 대조에서 제외합니다.` : ''} 오류가 있으면 가져올 수 없습니다. 가져온 자료와 원본 파일은 새 버전으로 보관합니다.</div>
     </div>`;
   }
-  function rowDetail(result) {
-    const table = (side, title) => `<div style="margin:10px 0"><b>${title} · ${side ? side.count : 0}행</b><div class="scroll"><table><thead><tr><th>원본 행 / ID</th><th>입고일</th><th>전표번호</th><th>전표 행</th><th class="r">수량</th><th class="r">단가</th><th class="r">공급가액</th></tr></thead><tbody>${side ? side.rows.map(row => `<tr><td>${html(row.sourceRow || row.rowNumber || row.row || row.id || row.receiptId || '—')}</td><td>${html(row.date)}</td><td>${html(row.documentNo || '')}</td><td>${html(row.documentLine || '')}</td><td class="r num">${num(row.qty)}</td><td class="r num">${num(row.unitPrice)}</td><td class="r num">${num(row.amount)}</td></tr>`).join('') : '<tr><td colspan="7">해당 자료 없음</td></tr>'}</tbody></table></div></div>`;
-    return `<tr class="erp-detail"><td colspan="12">${(result.issues || []).length ? `<div class="hint warn">${result.issues.map(x => html(issueText(x))).join(' · ')}</div>` : ''}${table(result.web, '웹 입고 원장')}${table(result.erp, 'ERP 업로드 원본')}</td></tr>`;
+  const gText = { match: '일치', difference: '차이', web_only: 'ERP 누락', erp_only: '전산 누락', review: '확인 필요' };
+  const gTip = { match: 'P/O 의 모든 품번이 수량 · 단가 · 금액까지 같습니다', difference: '같은 P/O 안에서 품번 · 수량 · 단가 중 다른 것이 있습니다', web_only: '전산에는 입고했는데 ERP 미매입입고에 이 P/O 가 없습니다', erp_only: 'ERP 에는 입고됐는데 전산 입고가 없습니다', review: '자료가 부족해 자동 판정하지 못했습니다' };
+  const setsText = s => !s ? '—' : s.min === s.max ? num(Math.round(s.min * 1000) / 1000) : num(Math.floor(s.min)) + '~' + num(Math.ceil(s.max));
+  function partDetail(g) {
+    const name = p => { const r = p.erp && p.erp.rows[0]; return r && (r.itemName || '') || ''; };
+    const per = pn => { const rc = g.rc[0]; const l = rc ? linesOf(rc).find(x => String(x.pn) === String(pn)) : null; return l ? l.per : null; };
+    const rows = g.parts.slice().sort((a, b) => (a.status === 'match') - (b.status === 'match') || String(a.part).localeCompare(String(b.part))).map(p => `<tr><td><span class="tag ${statusClass(p.status)}">${{ match: '일치', difference: '차이', web_only: 'ERP 없음', erp_only: '전산 없음', review: '확인' }[p.status] || html(p.status)}</span></td><td class="num">${html(p.part)}</td><td>${html(name(p))}</td><td class="r num">${per(p.part) == null ? '—' : num(per(p.part))}</td><td class="r num">${p.web ? num(p.web.qty) : '—'}</td><td class="r num">${p.erp ? num(p.erp.qty) : '—'}</td><td class="r num">${p.web ? num(p.web.unitPrice) : '—'}</td><td class="r num">${p.erp ? (p.erp.prices.length > 1 ? p.erp.prices.map(num).join(' / ') : num(p.erp.unitPrice)) : '—'}</td><td class="r num">${p.web ? num(p.web.amount) : '—'}</td><td class="r num">${p.erp ? num(p.erp.amount) : '—'}</td><td class="r num" style="color:${p.delta.amount ? 'var(--bad)' : 'inherit'}">${delta(p.delta.amount)}</td><td class="num" style="font-size:11px;color:var(--steel)">${p.erp ? html([...new Set(p.erp.rows.map(r => r.documentNo).filter(Boolean))].join(', ')) : ''}</td></tr>`).join('');
+    return `<tr class="erp-detail"><td colspan="11" style="background:#F6F4EE;padding:10px 14px"><div style="font-size:12px;margin-bottom:6px"><b>${html(g.po)}</b> · ${html(g.model)} — 품번별 대조 (전산 = 입고 대수 × 세트당 수량)</div><div class="scroll"><table><thead><tr><th>결과</th><th>품번</th><th>품목명 (ERP)</th><th class="r">세트당</th><th class="r">전산 수량</th><th class="r">ERP 수량</th><th class="r">전산 단가</th><th class="r">ERP 단가</th><th class="r">전산 금액</th><th class="r">ERP 금액</th><th class="r">차이</th><th>ERP 입고번호</th></tr></thead><tbody>${rows}</tbody></table></div></td></tr>`;
   }
   VIEWS.erpmatch = function () {
-    style(); const config = settings(), month = config.month, batch = activeBatch(month), result = compare(month, batch), locked = lockReason(month);
+    style(); const config = settings(), month = config.month, result = compare(month), locked = lockReason(month), ro = !!(window.TCA && TCA.readOnly);
     ui.lastResult = result; ui.lastWebWarnings = result.warnings;
-    const summary = result.summary, batches = ERP_STATE.batches.filter(b => b.month === month).slice().reverse();
-    const rows = result.results.filter(row => (!ui.vendor || String(row.vendor) === ui.vendor) && (!ui.onlyBad || row.status !== 'match') && (!ui.search || [row.vendor, row.po, row.poLine, row.part, (vOf(row.vendor) || {}).name].join(' ').toLowerCase().includes(ui.search.toLowerCase())));
-    const onlyBad = result.results.filter(row => row.status !== 'match').length;
-    const allGood = !!batch && summary.total > 0 && summary.canClose && !(result.warnings || []).length;
-    const renderRows = rows.slice(0, 500).map(row => `<tr><td><span class="tag ${statusClass(row.status)}">${statusText[row.status] || html(row.status)}</span><span class="erp-pair">${(row.differences || []).map(field => FIELD_NAMES[{ qty: 'qty', unitPrice: 'unitPrice', amount: 'amount' }[field]] || field).join(' · ')}</span></td><td>${html(vOf(row.vendor).name)}<span class="erp-pair">${html(row.vendor)}</span></td><td class="num">${html(row.po)}${config.includePoLine ? `<span class="erp-pair">행 ${html(row.poLine)}</span>` : ''}</td><td class="num">${html(row.part)}</td><td class="r num">${row.web ? num(row.web.qty) : '—'}</td><td class="r num">${row.erp ? num(row.erp.qty) : '—'}<span class="erp-pair">차이 ${delta(row.delta.qty)}</span></td><td class="r num">${row.web ? num(row.web.unitPrice) : '—'}</td><td class="r num">${row.erp ? num(row.erp.unitPrice) : '—'}<span class="erp-pair">차이 ${delta(row.delta.unitPrice)}</span></td><td class="r num">${row.web ? num(row.web.amount) : '—'}</td><td class="r num">${row.erp ? num(row.erp.amount) : '—'}</td><td class="r num" style="color:${row.delta.amount ? 'var(--bad)' : 'inherit'}">${delta(row.delta.amount)}</td><td class="c"><button class="linkbtn" data-erp-detail="${html(row.key)}">${ui.detail === row.key ? '접기' : '원본 보기'}</button></td></tr>${ui.detail === row.key ? rowDetail(row) : ''}`).join('');
-    return head('웹에 기록한 입고 원장과 ERP에서 내려받은 월 마감 자료를 독립적으로 대조합니다.', `<button class="btn" data-erp-act="template">ERP CSV 양식 ⇩</button><button class="btn" data-erp-act="export" ${!batch || !summary.total ? 'disabled' : ''}>대조 결과 CSV ⇩</button>`)
-      + `<div class="erp-intro"><div><strong>ERP 월 마감 대조</strong><p>입고를 기록한 뒤 ERP 파일을 가져오면 수량·단가·금액과 양쪽 누락을 확인합니다.<br>원장과 ERP 자료는 별도로 유지하며, 불일치를 해결한 뒤 월 마감을 진행합니다.</p></div><span class="erp-warning-pill">ERP 자료는 원장을 덮어쓰지 않습니다</span></div>
-      <div class="erp-steps"><span class="erp-step"><b>1</b>웹 입고 원장 등록</span><span class="erp-step"><b>2</b>ERP 자료 가져오기</span><span class="erp-step"><b>3</b>차이 확인·조치</span><span class="erp-step"><b>4</b>재대조 후 마감</span></div>
-      <div class="card"><header><h3>1. 대조 기준 및 ERP 자료</h3><span class="note">5 MB · 20,000행 · 100열 이하 CSV / XLSX / XLS</span></header>
-      <div class="erp-config"><div><label>대조할 입고월</label><input type="month" value="${html(month)}" data-erp-change="month"></div><div><label>ERP 품번 기준</label><select data-erp-change="mode" ><option value="parent" ${config.mode === 'parent' ? 'selected' : ''}>모품번 / SET 입고</option><option value="children" ${config.mode === 'children' ? 'selected' : ''}>구성품 품번 / BOM 전개</option></select></div><label class="erp-check"><input type="checkbox" data-erp-change="includePoLine" ${config.includePoLine ? 'checked' : ''} >P/O 행까지 구분</label><div><label>수량 허용차</label><input type="number" min="0" step="any" value="${config.quantityTolerance}" data-erp-change="quantityTolerance" ></div><div><label>단가 허용차 (원)</label><input type="number" min="0" step="any" value="${config.priceTolerance}" data-erp-change="priceTolerance" ></div><div><label>금액 허용차 (원)</label><input type="number" min="0" step="any" value="${config.amountTolerance}" data-erp-change="amountTolerance" ></div></div>${locked ? `<div class="erp-pad"><div class="hint warn">${html(locked)}</div></div>` : ''}
-      <div class="erp-pad"><div class="erp-import-row"><div class="erp-upload"><strong style="font-size:12px">ERP에서 내려받은 입고·매입 마감 파일</strong><div class="erp-note">CSV(UTF-8/EUC-KR) 또는 엑셀 파일을 선택하고 열 연결을 확인하세요.</div><input type="file" data-erp-file accept=".csv,.xlsx,.xls" ${ui.busy ? 'disabled' : ''} aria-label="ERP 월 마감 자료 파일 선택"></div><div><label class="erp-note" style="display:block;margin-bottom:6px">${html(month)} 저장된 자료 이력 (${batches.length}개)</label><select class="btn erp-batch-select" data-erp-change="activeBatch" ${!batches.length ? 'disabled' : ''}><option value="">대조할 자료 선택</option>${batches.map(b => `<option value="${html(b.id)}" ${batch && b.id === batch.id ? 'selected' : ''}>${html(displayTime(b.importedAt).slice(0, 16))} · ${html(b.name)} (${b.rows.filter(r => r.date.slice(0, 7) === month).length}행)</option>`).join('')}</select>${batch ? `<div class="erp-source-actions"><button class="linkbtn" data-erp-act="original">가져온 원본 다운로드</button></div>` : ''}</div></div>${ui.busy ? '<div class="hint">파일을 읽고 있습니다…</div>' : ''}${ui.error ? `<div class="hint err" role="alert">${html(ui.error)}</div>` : ''}</div>${draftView()}</div>
-      <div class="card"><header><h3>2. 대조 결과</h3><span class="note">업체 + P/O${config.includePoLine ? ' + P/O 행' : ''} + 품번 기준 합산 · 차이 = ERP − 웹</span></header>
-      ${!batch ? `<div class="erp-no-file"><strong>ERP 자료를 먼저 가져오세요</strong>선택한 월의 웹 입고 ${RECEIPTS.filter(r => String(r.date).slice(0, 7) === month).length}건이 준비되어 있습니다.<br>ERP 원본을 가져오기 전에는 일치 또는 마감 가능으로 표시하지 않습니다.</div>` : `<div class="erp-pad"><div class="kpis erp-kpis"><div class="kpi"><div class="lbl">대조 대상</div><div class="val num">${num(summary.total)}<span class="unit">건</span></div><div class="foot">업체·P/O·품번 묶음</div></div><div class="kpi"><div class="lbl">일치</div><div class="val num" style="color:var(--ok)">${num(summary.matched)}</div><div class="foot">수량·단가·금액 일치</div></div><div class="kpi"><div class="lbl">차이 / 검토</div><div class="val num" style="color:var(--bad)">${num(summary.different + summary.review)}</div><div class="foot">차이 ${num(summary.different)} · 검토 ${num(summary.review)}</div></div><div class="kpi"><div class="lbl">ERP 누락</div><div class="val num" style="color:var(--bad)">${num(summary.webOnly)}</div><div class="foot">웹 원장에만 존재</div></div><div class="kpi"><div class="lbl">웹 원장 누락</div><div class="val num" style="color:var(--bad)">${num(summary.erpOnly)}</div><div class="foot">ERP에만 존재</div></div></div>
-      <div class="hint ${allGood ? '' : 'warn'}">${allGood ? '<b>전건 일치</b> — 월 마감 화면에서 마감요청을 진행할 수 있습니다.' : summary.total === 0 ? '<b>대조 대상이 없습니다.</b> 두 자료가 모두 비어 있으면 마감할 수 없습니다.' : `<b>미해결 ${num(onlyBad)}건</b> — 원본 보기를 눌러 입고 원장과 ERP 내역을 확인하고, 수정 후 다시 대조하세요.`}</div>${reportList(result.warnings, '웹 입고 원장 검토 항목', 'warn')}
-      <div class="erp-filter"><select data-erp-change="vendor">${vendorOptions(ui.vendor, '전체 업체')}</select><input type="search" value="${html(ui.search)}" data-erp-search placeholder="P/O · 품번 · 업체 검색" aria-label="대조 결과 검색"><label class="erp-check"><input type="checkbox" data-erp-change="onlyBad" ${ui.onlyBad ? 'checked' : ''}>불일치만 (${num(onlyBad)})</label><span class="erp-note">표시 ${num(rows.length)} / ${num(summary.total)}건</span></div></div>
-      <div class="scroll"><table class="erp-table"><thead><tr><th>결과</th><th>업체</th><th>P/O</th><th>품번</th><th class="r">웹 수량</th><th class="r">ERP 수량</th><th class="r">웹 단가</th><th class="r">ERP 단가</th><th class="r">웹 공급가액</th><th class="r">ERP 공급가액</th><th class="r">금액 차이</th><th></th></tr></thead><tbody>${renderRows || '<tr><td colspan="12" class="empty">조건에 맞는 대조 내역이 없습니다.</td></tr>'}</tbody></table></div>${rows.length > 500 ? '<div class="hint">화면에는 처음 500건을 표시합니다. 전체 내역은 CSV로 다운로드하세요.</div>' : ''}
-      <div class="erp-total"><span>웹 공급가액<strong class="num">${num(summary.webAmount)}원</strong></span><span>ERP 공급가액<strong class="num">${num(summary.erpAmount)}원</strong></span><span>전체 금액 차이<strong class="num" style="color:${summary.amountDelta ? 'var(--bad)' : 'inherit'}">${delta(summary.amountDelta)}원</strong></span></div><div class="erp-pad"><div class="erp-meta"><span>대조 자료: ${html(batch.name)}</span><span>가져온 시각: ${html(displayTime(batch.importedAt))} KST</span><span>SHA-256: <code>${html(batch.sha256)}</code></span></div><div class="erp-lock-info">입고월은 실제 입고일 기준입니다. 같은 P/O·품번에 서로 다른 단가가 섞이거나 식별자가 부족하면 확인 필요로 표시합니다. 합계가 같아도 개별 불일치는 남습니다.</div><button class="btn solid" data-erp-act="go-close">월 마감 화면으로</button></div>`}</div>`;
+    const cov = result.coverage || {}, has = result.vendors.length > 0, groups = result.groups || [];
+    const inUse = new Set(Object.values(result.coverage || {}).map(b => b.id)), batches = ERP_STATE.batches.filter(b => b.month === month && !b.pruned && !inUse.has(b.id)).slice().reverse();
+    const missing = VENDORS.filter(v => !cov[v.code] && RECEIPTS.some(r => String(r.date).slice(0, 7) === month && recVendor(r) === String(v.code)));
+    const shown = groups.filter(g => (!ui.vendor || g.vendor === ui.vendor) && (!ui.onlyBad || g.status !== 'match') && (!ui.search || [g.po, g.model, vOf(g.vendor).name, ...g.parts.map(p => p.part)].join(' ').toLowerCase().includes(ui.search.toLowerCase())));
+    const cnt = k => groups.filter(g => g.status === k).length, bad = groups.filter(g => g.status !== 'match').length;
+    const allGood = has && groups.length > 0 && !bad && !(result.warnings || []).length;
+    const sum = (list, f) => list.reduce((a, g) => a + (Number(g[f]) || 0), 0);
+    const webTotal = sum(groups, 'webAmount'), erpTotal = sum(groups, 'erpAmount'), outTotal = result.outScope.reduce((a, o) => a + o.amount, 0);
+    const fileTotal = result.vendors.reduce((a, v) => a + cov[v].rows.filter(r => String(r.vendor) === v && String(r.date).slice(0, 7) === month).reduce((x, r) => x + (Number(r.amount) || 0), 0), 0);
+    /* 모델별 요약 */
+    const mm = new Map();
+    groups.forEach(g => { const k = g.vendor + '|' + g.model; if (!mm.has(k)) mm.set(k, { vendor: g.vendor, model: g.model, n: 0, bad: 0, web: 0, erp: 0, wa: 0, ea: 0, erpPartial: false }); const m = mm.get(k); m.n++; if (g.status !== 'match') m.bad++; m.web += g.webSets || 0; if (g.erpSets) { m.erp += g.erpSets.min; if (g.erpSets.min !== g.erpSets.max) m.erpPartial = true; } m.wa += g.webAmount || 0; m.ea += g.erpAmount || 0; });
+    const modelRows = [...mm.values()].sort((a, b) => a.vendor.localeCompare(b.vendor) || a.model.localeCompare(b.model)).map(m => `<tr><td>${html(vOf(m.vendor).name)}</td><td><b>${html(m.model)}</b></td><td class="r num">${num(m.n)}</td><td class="r num">${num(m.web)}</td><td class="r num" style="color:${m.web !== m.erp || m.erpPartial ? 'var(--bad)' : 'inherit'}">${num(Math.round(m.erp * 1000) / 1000)}${m.erpPartial ? ' *' : ''}</td><td class="r num">${num(m.wa)}</td><td class="r num">${num(m.ea)}</td><td class="r num" style="color:${m.ea - m.wa ? 'var(--bad)' : 'inherit'}">${delta(m.ea - m.wa)}</td><td>${m.bad ? `<span class="tag bad">차이 ${m.bad} P/O</span>` : '<span class="tag ok">일치</span>'}</td></tr>`).join('');
+    const poRows = shown.slice(0, 400).map(g => `<tr${g.status !== 'match' ? ' style="background:#FFF8F6"' : ''}><td><span class="tag ${statusClass(g.status)}" title="${html(gTip[g.status] || '')}">${gText[g.status] || html(g.status)}</span></td><td>${html(vOf(g.vendor).name)}</td><td class="num"><b>${html(g.po)}</b></td><td>${html(g.model)}${g.guessed ? ' <span class="erp-pair">(추정)</span>' : ''}</td><td class="num" style="font-size:11px">${html(g.webDates.map(d => d.slice(5)).join(', ') || '—')}<span class="erp-pair">ERP ${html(g.erpDates.map(d => d.slice(5)).join(', ') || '—')}</span></td><td class="r num">${g.webSets == null ? '—' : num(g.webSets)}</td><td class="r num" style="color:${g.webSets != null && g.erpSets && (g.erpSets.min !== g.webSets || g.erpSets.max !== g.webSets) ? 'var(--bad)' : 'inherit'}">${setsText(g.erpSets)}</td><td class="r num">${g.webAmount == null ? '—' : num(g.webAmount)}</td><td class="r num">${g.erpAmount == null ? '—' : num(g.erpAmount)}</td><td class="r num" style="color:${g.amountDelta ? 'var(--bad)' : 'inherit'}">${g.amountDelta == null ? '—' : delta(g.amountDelta)}</td><td style="font-size:11.5px;max-width:340px">${g.reasons.length ? html(g.reasons.join(' / ')) : '<span style="color:var(--steel)">—</span>'} <button class="linkbtn" data-erp-detail="${html(g.key)}">${ui.detail === g.key ? '접기' : '품번 보기'}</button></td></tr>${ui.detail === g.key ? partDetail(g) : ''}`).join('');
+    const outRows = result.outScope.slice().sort((a, b) => a.po.localeCompare(b.po)).map(o => `<tr><td>${html(vOf(o.vendor).name)}</td><td class="num">${html(o.po)}</td><td>${html(o.spec || '—')}</td><td class="r num">${num(o.rows.length)}</td><td class="r num">${num(o.qty)}</td><td class="r num">${num(o.amount)}</td></tr>`).join('');
+    const kpi = (lbl, val, color, foot) => `<div class="kpi"><div class="lbl">${lbl}</div><div class="val num" style="color:${color}">${num(val)}<span class="unit">P/O</span></div><div class="foot">${foot}</div></div>`;
+    return head('ERP 미매입입고상세(엑셀)를 올리면, 전산에 잡은 입고를 P/O 번호 · 모델별로 ERP 와 맞춰 누락 · 틀린 곳을 찾습니다.', `<button class="btn" data-erp-act="export" ${!has || !groups.length ? 'disabled' : ''}>대조 결과 CSV ⇩</button>`)
+      + `<div class="erp-intro"><div><strong>ERP 월 마감 대조 — P/O · 모델 기준</strong><p>ERP 「미매입입고상세조회(S)」 엑셀을 그대로 올리세요. 전산 입고(대수)를 단가표 BOM 으로 품번 · 수량으로 펼쳐 ERP 행과 P/O 별로 맞춥니다.<br>전건 일치면 ERP 실적이 전산과 같게 잡혀 있다는 뜻이므로 마감 금액이 틀리지 않습니다.</p></div><span class="erp-warning-pill">ERP 자료는 전산 원장을 바꾸지 않습니다</span></div>
+      <div class="card"><header><h3>1. ERP 자료 올리기</h3><span class="note">ERP 미매입입고상세조회(S) 엑셀 · 업체별로 올려도 되고 여러 업체를 한 번에 올려도 됩니다</span></header>
+      <div class="erp-config"><div><label>대조할 입고월</label><input type="month" value="${html(month)}" data-erp-change="month"></div><div><label>대조 기준</label><div style="padding:7px 0;font-size:12.5px"><b>P/O + 품번</b> (전산 SET → BOM 전개)</div></div><div><label>수량 허용차</label><input type="number" min="0" step="any" value="${config.quantityTolerance}" data-erp-change="quantityTolerance" ${ro ? 'disabled' : ''}></div><div><label>단가 허용차 (원)</label><input type="number" min="0" step="any" value="${config.priceTolerance}" data-erp-change="priceTolerance" ${ro ? 'disabled' : ''}></div><div><label>금액 허용차 (원)</label><input type="number" min="0" step="any" value="${config.amountTolerance}" data-erp-change="amountTolerance" ${ro ? 'disabled' : ''}></div></div>${locked ? `<div class="erp-pad"><div class="hint warn">${html(locked)}</div></div>` : ''}
+      <div class="erp-pad"><div class="erp-import-row"><div class="erp-upload"><strong style="font-size:12px">ERP 에서 내려받은 엑셀 (xlsx · xls · csv)</strong><div class="erp-note">ERP → 미매입입고상세조회(S) → 해당 월 조회 → 엑셀 저장한 파일을 고르세요. 열은 자동으로 연결됩니다.</div>${ro ? '<div class="hint">보기 전용 계정은 파일을 올릴 수 없습니다.</div>' : `<input type="file" data-erp-file accept=".csv,.xlsx,.xls" ${ui.busy ? 'disabled' : ''} aria-label="ERP 미매입입고상세 파일 선택">`}</div><div><label class="erp-note" style="display:block;margin-bottom:6px">${html(month)} 이 달 대조에 쓰는 자료</label>${has ? result.vendors.map(v => `<div style="font-size:12px;margin:2px 0"><span class="tag ok">${html(vOf(v).name)}</span> ${html(cov[v].name)} <span class="erp-pair">${html(displayTime(cov[v].importedAt).slice(0, 16))}</span></div>`).join('') : '<div class="erp-note">아직 없습니다</div>'}${batches.length ? `<select class="btn erp-batch-select" data-erp-change="activeBatch" style="margin-top:6px" ${ro ? 'disabled' : ''}><option value="">이전에 올린 자료로 바꾸기 (${batches.length}개)</option>${batches.map(b => `<option value="${html(b.id)}">${html(displayTime(b.importedAt).slice(0, 16))} · ${html(b.name)} · ${html(batchVendors(b).map(v => vOf(v).name).join(', '))}</option>`).join('')}</select>` : ''}${has ? `<div class="erp-source-actions">${result.vendors.map(v => cov[v]).filter((b, i, a) => a.indexOf(b) === i).map(b => `<button class="linkbtn" data-erp-act="original" data-erp-batch="${html(b.id)}">원본 내려받기 · ${html(b.name)}</button>`).join(' ')}</div>` : ''}</div></div>${ui.busy ? '<div class="hint">파일을 읽고 있습니다…</div>' : ''}${ui.error ? `<div class="hint err" role="alert">${html(ui.error)}</div>` : ''}</div>${draftView()}</div>
+      <div class="card"><header><h3>2. 대조 결과</h3><span class="note">P/O 단위 · 차이 = ERP − 전산</span></header>
+      ${!has ? `<div class="erp-no-file"><strong>ERP 자료를 먼저 올리세요</strong>${html(month)} 전산 입고 ${RECEIPTS.filter(r => String(r.date).slice(0, 7) === month).length}건이 준비되어 있습니다.<br>ERP 자료를 올리기 전에는 일치로 표시하지 않습니다.</div>` : `<div class="erp-pad"><div class="kpis erp-kpis">${kpi('대조 P/O', groups.length, 'inherit', '전산 또는 ERP 에 있는 우리 모델 P/O')}${kpi('일치', cnt('match'), 'var(--ok)', '품번 · 수량 · 단가 · 금액 모두 같음')}${kpi('차이', cnt('difference') + cnt('review'), cnt('difference') + cnt('review') ? 'var(--bad)' : 'inherit', '수량 · 단가 · 품번이 다름')}${kpi('전산 누락', cnt('erp_only'), cnt('erp_only') ? 'var(--bad)' : 'inherit', 'ERP 에만 있음 → 전산 입고 확인')}${kpi('ERP 누락', cnt('web_only'), cnt('web_only') ? 'var(--bad)' : 'inherit', '전산에만 있음 → ERP 입고 확인')}</div>
+      <div class="hint ${allGood ? '' : 'warn'}">${allGood ? `<b>전건 일치</b> — 우리 모델 ${num(groups.length)}개 P/O 가 ERP 와 품번 · 수량 · 단가 · 금액까지 모두 같습니다. ERP 실적이 정상으로 잡혀 있으니 월 마감을 진행하세요.` : !groups.length ? '<b>대조할 P/O 가 없습니다.</b> 입고월을 확인하세요.' : `<b>확인할 P/O ${num(bad)}건</b> — 아래 붉은 줄의 「품번 보기」를 눌러 어느 품번이 다른지 확인하고, 전산 입고 또는 ERP 를 고친 뒤 다시 올리세요.`}</div>
+      ${missing.length ? `<div class="hint">이 달 ERP 자료가 아직 없는 업체: <b>${html(missing.map(v => v.name).join(', '))}</b> — 이 업체들은 대조하지 않았고, 월 마감은 기존 ERP 금액 대사로 판정합니다.</div>` : ''}${reportList(result.warnings, '전산 입고 검토 항목', 'warn')}</div>
+      <div class="erp-pad" style="padding-top:0"><b style="font-size:12.5px">모델별 요약</b><div class="scroll" style="margin-top:6px"><table><thead><tr><th>업체</th><th>모델</th><th class="r">P/O 수</th><th class="r">전산 대수</th><th class="r">ERP 환산 대수</th><th class="r">전산 금액</th><th class="r">ERP 금액</th><th class="r">차이</th><th>결과</th></tr></thead><tbody>${modelRows || '<tr><td colspan="9" class="empty">—</td></tr>'}</tbody></table></div><div class="erp-note" style="margin-top:4px">ERP 환산 대수 = 품번별 ERP 입고수량 ÷ 세트당 수량 (가장 적게 들어온 품번 기준). * 는 품번마다 들어온 대수가 달라 온전한 세트가 아닌 P/O 가 있다는 뜻입니다.</div></div>
+      <div class="erp-pad" style="padding-top:0"><div class="erp-filter"><select data-erp-change="vendor">${vendorOptions(ui.vendor, '전체 업체')}</select><input type="search" value="${html(ui.search)}" data-erp-search placeholder="P/O · 모델 · 품번 검색" aria-label="대조 결과 검색"><label class="erp-check"><input type="checkbox" data-erp-change="onlyBad" ${ui.onlyBad ? 'checked' : ''}>차이만 (${num(bad)})</label><span class="erp-note">표시 ${num(shown.length)} / ${num(groups.length)} P/O</span></div></div>
+      <div class="scroll"><table class="erp-table"><thead><tr><th>결과</th><th>업체</th><th>P/O</th><th>모델</th><th>입고일 (전산 / ERP)</th><th class="r">전산 대수</th><th class="r">ERP 환산 대수</th><th class="r">전산 금액</th><th class="r">ERP 금액</th><th class="r">차이</th><th>사유</th></tr></thead><tbody>${poRows || '<tr><td colspan="11" class="empty">조건에 맞는 P/O 가 없습니다.</td></tr>'}</tbody></table></div>${shown.length > 400 ? '<div class="hint">화면에는 400건까지 표시합니다. 전체는 CSV 로 내려받으세요.</div>' : ''}
+      <div class="erp-total"><span>전산 금액 (우리 모델)<strong class="num">${num(webTotal)}원</strong></span><span>ERP 금액 (우리 모델)<strong class="num">${num(erpTotal)}원</strong></span><span>차이<strong class="num" style="color:${erpTotal - webTotal ? 'var(--bad)' : 'inherit'}">${delta(erpTotal - webTotal)}원</strong></span></div>
+      ${result.outScope.length ? `<div class="erp-pad"><details class="erp-report"><summary>대조 대상 외 — 전산에서 관리하지 않는 모델 P/O ${num(result.outScope.length)}건 · ${num(outTotal)}원 (ERP 파일 합계 ${num(fileTotal)}원 = 우리 모델 ${num(erpTotal)} + 대상 외 ${num(outTotal)})</summary><div class="erp-note" style="margin:6px 0">ERP 파일에는 있지만 우리 단가표 품번이 거의 없는 P/O 입니다 (단가표에 등록하지 않은 다른 모델). 우리 모델이 섞여 있으면 단가표에 그 모델을 등록하세요.</div><div class="scroll"><table><thead><tr><th>업체</th><th>P/O</th><th>품목규격 (모델)</th><th class="r">행</th><th class="r">수량</th><th class="r">금액</th></tr></thead><tbody>${outRows}</tbody></table></div></details></div>` : ''}
+      <div class="erp-pad"><div class="erp-lock-info">입고월은 실제 입고일 기준입니다. 전산 입고일과 ERP 입고일이 다른 달이면 양쪽에서 '누락'으로 보입니다. 같은 P/O · 품번에 단가가 여러 개 섞이면 '확인 필요'로 표시합니다.</div><button class="btn solid" data-erp-act="go-close">월 마감 화면으로</button></div>`}</div>`;
   };
   function download(name, blob) {
     const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -5236,16 +5368,30 @@ var ERP_STATE = {
     } catch (error) { ui.error = '파일을 읽을 수 없습니다: ' + error.message; }
     finally { ui.busy = false; redraw(); }
   }
-  function importDraft() {
+  /* 원본 파일은 po_blobs 에 따로 두고(원장 문서를 가볍게), 원장에는 대조에 필요한 칸만 남긴다. */
+  async function importDraft() {
     if (!ui.draft || ui.busy) return;
+    if (window.TCA && TCA.readOnly) { ui.error = '보기 전용 계정은 자료를 올릴 수 없습니다.'; redraw(); return; }
     const report = validateDraft(), config = settings(), d = ui.draft;
     if (report.errors.length) { ui.error = '열 연결 또는 원본 자료의 오류를 수정한 뒤 가져오세요.'; redraw(); return; }
     if (!report.rows.some(row => String(row.date).slice(0, 7) === config.month)) { ui.error = '선택한 월의 유효 입고 자료가 없습니다. 입고월을 확인하세요.'; redraw(); return; }
-    if (ERP_STATE.batches.some(b => b.sha256 === d.sha256 && b.month === config.month && b.sheet === d.sheet && b.headerRow === d.headerRow && JSON.stringify(b.mapping) === JSON.stringify(d.mapping) && b.defaultVendor === d.defaultVendor)) { ui.error = '같은 파일과 열 연결이 이미 저장되어 있습니다. 자료 이력에서 선택하세요.'; redraw(); return; }
+    const same = ERP_STATE.batches.find(b => b.sha256 === d.sha256 && b.month === config.month && b.sheet === d.sheet && b.headerRow === d.headerRow && JSON.stringify(b.mapping) === JSON.stringify(d.mapping) && b.defaultVendor === d.defaultVendor);
+    if (same) { activate(same); ui.draft = null; ui.error = ''; ui.detail = null; changed(); redraw(); return; }
     const random = typeof crypto !== 'undefined' && crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 4294967296);
     const id = 'ERP-' + Date.now().toString(36) + '-' + random.toString(36);
-    const batch = { id, month: config.month, name: d.name, size: d.size, mimeType: d.type, sha256: d.sha256, originalBase64: d.originalBase64, importedAt: new Date().toISOString(), sheet: d.sheet, headerRow: d.headerRow, headers: getHeaders(), mapping: Object.assign({}, d.mapping), defaultVendor: d.defaultVendor, rows: JSON.parse(JSON.stringify(report.rows)), warnings: JSON.parse(JSON.stringify(report.warnings || [])) };
-    ERP_STATE.batches.push(batch); ERP_STATE.activeByMonth[config.month] = id;
+    const pick = (raw, f) => { const i = d.mapping[f]; return i == null || !Array.isArray(raw) ? '' : String(raw[i] == null ? '' : raw[i]).trim(); };
+    const rows = report.rows.filter(r => String(r.date).slice(0, 7) === config.month).map(r => ({ sourceRow: r.sourceRow, vendor: r.vendor, po: r.po, poLine: r.poLine, part: r.part, date: r.date, qty: r.qty, unitPrice: r.unitPrice, amount: r.amount, documentNo: r.documentNo, documentLine: r.documentLine, itemName: pick(r.raw, 'itemName'), spec: pick(r.raw, 'spec') }));
+    const blobId = 'erpfile:' + d.sha256.slice(0, 32);
+    ui.busy = true; redraw();
+    try {
+      if (window.TCA && TCA.sb) { const { error } = await TCA.sb.from('po_blobs').upsert({ id: blobId, sha: d.sha256, b64: d.originalBase64 }); if (error) throw error; }
+    } catch (e) { ui.busy = false; ui.error = '원본 파일을 보관하지 못했습니다: ' + (e.message || e) + ' — 잠시 뒤 다시 시도하세요.'; redraw(); return; }
+    ui.busy = false;
+    const batch = { id, month: config.month, name: d.name, size: d.size, mimeType: d.type, sha256: d.sha256, originalBlob: blobId, importedAt: new Date().toISOString(), sheet: d.sheet, headerRow: d.headerRow, headers: getHeaders(), mapping: Object.assign({}, d.mapping), defaultVendor: d.defaultVendor, rows, warnings: JSON.parse(JSON.stringify((report.warnings || []).map(w => ({ row: w.row, field: w.field, code: w.code, message: w.message })))) };
+    ERP_STATE.batches.push(batch); activate(batch);
+    /* 이제 어느 업체에도 쓰이지 않는 같은 달 이전 자료는 대조 행을 비운다 (원본은 po_blobs 에 남음 · 원장 용량 관리) */
+    const used = new Set(Object.values(ERP_STATE.activeByVendor[batch.month] || {}));
+    ERP_STATE.batches.forEach(b => { if (b.month === batch.month && !used.has(b.id) && b.rows && b.rows.length) { b.vendors = batchVendors(b); b.rows = []; b.pruned = true; } });
     ui.draft = null; ui.error = ''; ui.detail = null; changed(); redraw();
   }
   document.addEventListener('change', event => {
@@ -5258,11 +5404,11 @@ var ERP_STATE = {
     }
     if (!target.hasAttribute('data-erp-change')) return;
     const key = target.dataset.erpChange, config = settings(); ui.error = ''; ui.detail = null;
-    if (['month', 'mode', 'includePoLine', 'quantityTolerance', 'priceTolerance', 'amountTolerance'].includes(key)) {
+    if (['month', 'includePoLine', 'quantityTolerance', 'priceTolerance', 'amountTolerance'].includes(key)) {
       if (key === 'month' && !/^\d{4}-\d{2}$/.test(target.value)) return;
       config[key] = target.type === 'checkbox' ? target.checked : target.type === 'number' ? Math.max(0, Number(target.value) || 0) : target.value;
       changed();
-    } else if (key === 'activeBatch') { ERP_STATE.activeByMonth[config.month] = target.value; changed(); }
+    } else if (key === 'activeBatch') { const b = ERP_STATE.batches.find(x => x.id === target.value && x.month === config.month); if (b) { activate(b); changed(); } }
     else if (key === 'vendor') ui.vendor = target.value;
     else if (key === 'onlyBad') ui.onlyBad = target.checked;
     else if (ui.draft) {
@@ -5278,42 +5424,53 @@ var ERP_STATE = {
     const value = event.target.value, start = event.target.selectionStart;
     clearTimeout(searchTimer); searchTimer = setTimeout(() => { ui.search = value; redraw(); const input = document.querySelector('[data-erp-search]'); if (input) { input.focus(); input.setSelectionRange(start, start); } }, 200);
   });
+  async function downloadOriginal(b) {
+    let b64 = b.originalBase64 || null;
+    if (!b64 && b.originalBlob && window.TCA && TCA.sb) { try { const { data } = await TCA.sb.from('po_blobs').select('b64').eq('id', b.originalBlob).maybeSingle(); b64 = data && data.b64; } catch (e) { b64 = null; } }
+    if (!b64) { ui.error = '원본 파일을 불러오지 못했습니다.'; redraw(); return; }
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    download(b.name, new Blob([bytes], { type: b.mimeType || 'application/octet-stream' }));
+  }
   document.addEventListener('click', event => {
     const detail = event.target.closest('[data-erp-detail]');
     if (detail) { ui.detail = ui.detail === detail.dataset.erpDetail ? null : detail.dataset.erpDetail; redraw(); return; }
     const button = event.target.closest('[data-erp-act]'); if (!button || button.disabled) return;
-    const action = button.dataset.erpAct, config = settings(), batch = activeBatch(config.month);
+    const action = button.dataset.erpAct, config = settings();
     if (action === 'automap') { autoMap(); redraw(); }
     if (action === 'cancel-draft') { ui.draft = null; ui.error = ''; redraw(); }
     if (action === 'import') importDraft();
     if (action === 'go-close') openTab('close', { cMonth: config.month });
-    if (action === 'template') csvDownload('ERP_마감자료_입력양식.csv', [[...Object.values(FIELD_NAMES)]]);
-    if (action === 'original' && batch) {
-      const bytes = Uint8Array.from(atob(batch.originalBase64), c => c.charCodeAt(0));
-      download(batch.name, new Blob([bytes], { type: batch.mimeType || 'application/octet-stream' }));
-    }
-    if (action === 'export' && batch) {
-      const result = compare(config.month, batch);
-      csvDownload('ERP_월마감대조_' + config.month + '.csv', [['입고월', '결과', '업체코드', '업체명', 'P/O번호', 'P/O행', '품번', '웹수량', 'ERP수량', '수량차이', '웹단가', 'ERP단가', '단가차이', '웹공급가액', 'ERP공급가액', '금액차이', '검토사유', '원본파일', 'SHA256'], ...result.results.map(row => [config.month, statusText[row.status], row.vendor, vOf(row.vendor).name, row.po, row.poLine, row.part, row.web && row.web.qty, row.erp && row.erp.qty, row.delta.qty, row.web && row.web.unitPrice, row.erp && row.erp.unitPrice, row.delta.unitPrice, row.web && row.web.amount, row.erp && row.erp.amount, row.delta.amount, (row.issues || []).map(issueText).join(' / '), batch.name, batch.sha256])]);
+    if (action === 'original') { const b = ERP_STATE.batches.find(x => x.id === button.dataset.erpBatch); if (b) downloadOriginal(b); }
+    if (action === 'export') {
+      const result = compare(config.month), files = result.vendors.map(v => result.coverage[v].name).filter((x, i, a) => a.indexOf(x) === i).join(' / ');
+      const head1 = ['입고월', '결과', '업체코드', '업체명', 'P/O번호', '모델', '전산입고일', 'ERP입고일', '전산대수', 'ERP환산대수', '전산금액', 'ERP금액', '금액차이', '사유', '원본파일'];
+      const head2 = ['입고월', 'P/O번호', '모델', '품번', '품목명', '결과', '전산수량', 'ERP수량', '수량차이', '전산단가', 'ERP단가', '단가차이', '전산금액', 'ERP금액', '금액차이', 'ERP입고번호'];
+      const pr = { match: '일치', difference: '차이', web_only: 'ERP없음', erp_only: '전산없음', review: '확인필요' };
+      csvDownload('ERP_월마감대조_' + config.month + '.csv', [head1, ...result.groups.map(g => [config.month, gText[g.status], g.vendor, vOf(g.vendor).name, g.po, g.model, g.webDates.join(' '), g.erpDates.join(' '), g.webSets, g.erpSets ? setsText(g.erpSets) : '', g.webAmount, g.erpAmount, g.amountDelta, g.reasons.join(' / '), files]), [], ['[품번별 상세]'], head2,
+        ...result.groups.flatMap(g => g.parts.map(p => [config.month, g.po, g.model, p.part, p.erp && p.erp.rows[0] ? p.erp.rows[0].itemName || '' : '', pr[p.status] || p.status, p.web && p.web.qty, p.erp && p.erp.qty, p.delta.qty, p.web && p.web.unitPrice, p.erp && (p.erp.prices.length > 1 ? p.erp.prices.join('/') : p.erp.unitPrice), p.delta.unitPrice, p.web && p.web.amount, p.erp && p.erp.amount, p.delta.amount, p.erp ? [...new Set(p.erp.rows.map(r => r.documentNo).filter(Boolean))].join(' ') : ''])),
+        [], ['[대조 대상 외 P/O]'], ['업체코드', 'P/O번호', '품목규격', '행', '수량', '금액'], ...result.outScope.map(o => [o.vendor, o.po, o.spec, o.rows.length, o.qty, o.amount])]);
     }
   });
+  window.erpHasVendor = (vendor, month) => !!coverage(month)[String(vendor)];
   window.erpCanClose = function (vendor, month) {
-    const batch = activeBatch(month);
-    if (!batch) return { ok: false, reason: '이 달의 ERP 마감 자료를 먼저 가져오세요.' };
-    const result = compare(month, batch), rows = result.results.filter(row => String(row.vendor) === String(vendor));
-    if (!rows.length) return { ok: false, reason: '해당 업체의 대조 대상이 없어 마감할 수 없습니다.' };
-    const bad = rows.filter(row => row.status !== 'match' || !row.canClose);
-    if (bad.length) return { ok: false, reason: `ERP 대조 미해결 ${bad.length}건이 있습니다. ERP 월 마감 대조에서 원본을 확인하세요.` };
+    const batch = coverage(month)[String(vendor)];
+    if (!batch) return { ok: false, reason: '이 달 이 업체의 ERP 자료를 먼저 올리세요.' };
+    const result = compare(month), groups = result.groups.filter(g => g.vendor === String(vendor));
+    if (!groups.length) return { ok: false, reason: '해당 업체의 대조 대상이 없어 마감할 수 없습니다.', batchId: batch.id, sha256: batch.sha256 };
+    const bad = groups.filter(g => g.status !== 'match');
+    if (bad.length) return { ok: false, reason: `ERP 대조 확인할 P/O ${bad.length}건 (${bad.slice(0, 3).map(g => g.po + ' ' + gText[g.status]).join(', ')}${bad.length > 3 ? ' 외' : ''}). ERP 월 마감 대조에서 확인하세요.`, batchId: batch.id, sha256: batch.sha256 };
     const warnings = (result.warnings || []).filter(warning => !warning.vendor || String(warning.vendor) === String(vendor));
-    if (warnings.length) return { ok: false, reason: '웹 입고 원장에 검토할 항목이 있습니다. ERP 월 마감 대조에서 확인하세요.' };
+    if (warnings.length) return { ok: false, reason: '전산 입고에 검토할 항목이 있습니다. ERP 월 마감 대조에서 확인하세요.', batchId: batch.id, sha256: batch.sha256 };
     return { ok: true, reason: '', batchId: batch.id, sha256: batch.sha256 };
   };
   window.erpCloseSnapshot = function (vendor, month) {
-    const batch = activeBatch(month), check = window.erpCanClose(vendor, month);
-    if (!check.ok) return null;
-    const result = compare(month, batch), config = settings();
-    const selected = result.results.filter(row => String(row.vendor) === String(vendor));
-    return JSON.parse(JSON.stringify({ vendor, month, comparedAt: new Date().toISOString(), batchId: batch.id, fileName: batch.name, sha256: batch.sha256, settings: Object.assign({}, config, { month }), results: selected, webRows: selected.flatMap(row => row.web ? row.web.rows : []), erpRows: selected.flatMap(row => row.erp ? row.erp.rows : []) }));
+    const batch = coverage(month)[String(vendor)], check = window.erpCanClose(vendor, month);
+    if (!batch || !check.ok) return null;
+    const result = compare(month), config = settings();
+    const groups = result.groups.filter(g => g.vendor === String(vendor)), selected = result.results.filter(row => String(row.vendor) === String(vendor));
+    return JSON.parse(JSON.stringify({ vendor, month, comparedAt: new Date().toISOString(), batchId: batch.id, fileName: batch.name, sha256: batch.sha256, settings: Object.assign({}, config, { month }),
+      poSummary: groups.map(g => ({ po: g.po, model: g.model, webSets: g.webSets, erpSets: g.erpSets, webAmount: g.webAmount, erpAmount: g.erpAmount, status: g.status })),
+      results: selected.map(r => ({ po: r.po, part: r.part, status: r.status, webQty: r.web && r.web.qty, erpQty: r.erp && r.erp.qty, webPrice: r.web && r.web.unitPrice, erpPrice: r.erp && r.erp.unitPrice, webAmount: r.web && r.web.amount, erpAmount: r.erp && r.erp.amount })) }));
   };
   window.erpRefresh = redraw;
   window.erpImportFile = readFile;
